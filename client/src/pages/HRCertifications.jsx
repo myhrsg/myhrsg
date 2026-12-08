@@ -35,8 +35,8 @@ const HRCertifications = () => {
     return (
         <div className="min-h-screen bg-white pt-16">
             <SEOHead
-                title="Top 20 HR Certifications in India 2026 | myHRSG Guide"
-                description="Explore the top 20 HR certifications in India — SHRM, HRCI, XLRI, IIM & more. Compare courses, fees & career impact for HR professionals."
+                title="Top 20 HR Certifications in India – Career Guide"
+                description="Explore the top 20 HR certifications in India including SHRM, HRCI, XLRI, and IIM programs. Compare courses, focus areas, and career impact."
                 path="/hr-certifications"
             />
             <div className="bg-[#1b2531] text-white py-14 px-6 shadow-inner">

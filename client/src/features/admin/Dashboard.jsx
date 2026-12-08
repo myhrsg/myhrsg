@@ -65,6 +65,7 @@ import { ConfigContext } from "../../App.jsx";
 import { ImageKitUpload } from "../../components/ImageKitUpload.jsx";
 import { ConfirmationModal } from "../../components/ConfirmationModal.jsx";
 import RichTextEditor from "../../components/RichTextEditor.jsx";
+import SEOHead from "../../components/SEOHead.jsx";
 
 const CHART_COLORS = ['#0A66C2', '#3b82f6', '#1E293B', '#64748b', '#94a3b8', '#CBD5E1', '#F1F5F9'];
 
@@ -128,7 +129,7 @@ const MemberCard = ({
                         <div className="relative">
                             <div className="w-24 h-24 rounded-[2rem] overflow-hidden bg-gradient-to-br from-slate-50 to-slate-100 border-2 border-slate-100 shadow-lg flex items-center justify-center">
                                 {member.profileImage ? (
-                                    <img src={member.profileImage} className="w-full h-full object-cover" />
+                                    <img src={member.profileImage} alt={member.name || "Member profile"} className="w-full h-full object-cover" />
                                 ) : (
                                     <div className="w-full h-full flex items-center justify-center bg-primary/5 text-primary font-black text-3xl">
                                         {member.name?.charAt(0).toUpperCase()}
@@ -1067,6 +1068,12 @@ export const AdminDashboard = () => {
 
     return (
         <div className="min-h-screen bg-white flex flex-col pt-24">
+            <SEOHead
+                title="Admin Dashboard – myHRSG Management Console"
+                description="Administrative management console for myHRSG."
+                path="/admin"
+                noindex
+            />
             <header className="h-16 border-b border-slate-100 flex items-center justify-between px-8 bg-white z-40 flex-shrink-0 sticky top-24">
                 <div className="flex items-center gap-4">
                     <button type="button" onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="xl:hidden p-2"><Menu /></button>
@@ -1561,7 +1568,7 @@ export const AdminDashboard = () => {
                                                     <div className="flex flex-wrap gap-4 mt-4">
                                                         {existingImages.map((url, i) => (
                                                             <div key={`existing-${i}`} className="relative group w-20 h-20 rounded-xl overflow-hidden border border-slate-200">
-                                                                <img src={url} className="w-full h-full object-cover" />
+                                                                <img src={url} alt={`Existing event photo ${i + 1}`} className="w-full h-full object-cover" />
                                                                 <button type="button" onClick={() => removeExistingImage(i)} className="absolute inset-0 bg-red-500/80 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                                                                     <Trash2 size={16} />
                                                                 </button>
@@ -1571,6 +1578,7 @@ export const AdminDashboard = () => {
                                                             <div key={`new-${i}`} className="relative group w-20 h-20 rounded-xl overflow-hidden border border-primary/20">
                                                                 <img
                                                                     src={(file instanceof File || file instanceof Blob) ? URL.createObjectURL(file) : (typeof file === 'string' ? file : '')}
+                                                                    alt={`New event upload ${i + 1}`}
                                                                     className="w-full h-full object-cover"
                                                                     onLoad={(e) => {
                                                                         if (file instanceof File || file instanceof Blob) URL.revokeObjectURL(e.target.src);
@@ -1799,7 +1807,7 @@ export const AdminDashboard = () => {
                                                     <td className="px-8 py-4">
                                                         <div className="flex items-center gap-3">
                                                             <div className="w-10 h-10 rounded-xl overflow-hidden bg-slate-100 border border-slate-100">
-                                                                {mentor.photo && <img src={mentor.photo} className="w-full h-full object-cover" />}
+                                                                {mentor.photo && <img src={mentor.photo} alt={mentor.name || "Mentor portrait"} className="w-full h-full object-cover" />}
                                                             </div>
                                                             <div className="font-bold text-slate-900">{mentor.name}</div>
                                                         </div>
@@ -2177,7 +2185,7 @@ export const AdminDashboard = () => {
                                                     <td className="px-8 py-4">
                                                         <div className="flex items-center gap-3">
                                                             <div className="w-10 h-10 rounded-xl overflow-hidden bg-slate-100 border border-slate-100">
-                                                                {member.image && <img src={member.image} className="w-full h-full object-cover" />}
+                                                                {member.image && <img src={member.image} alt={member.name || "Committee member portrait"} className="w-full h-full object-cover" />}
                                                             </div>
                                                             <div className="font-bold text-slate-900">{member.name}</div>
                                                         </div>
@@ -2739,7 +2747,7 @@ export const AdminDashboard = () => {
                                                     <td className="px-8 py-4">
                                                         {community.qrImage ? (
                                                             <div className="w-12 h-12 rounded-lg overflow-hidden border border-slate-100 bg-white">
-                                                                <img src={community.qrImage} className="w-full h-full object-contain" />
+                                                                <img src={community.qrImage} alt={`${community.city} WhatsApp QR Code`} className="w-full h-full object-contain" />
                                                             </div>
                                                         ) : (
                                                             <span className="text-slate-300 text-xs font-bold">No QR</span>
@@ -2786,7 +2794,7 @@ export const AdminDashboard = () => {
                                             <div className="space-y-8">
                                                 <div className="flex items-center gap-6">
                                                     <div className="w-24 h-24 rounded-3xl overflow-hidden border-2 border-primary/10 shadow-xl">
-                                                        {user.profileImage ? <img src={user.profileImage} className="w-full h-full object-cover" /> : <div className="w-full h-full bg-slate-50 flex items-center justify-center text-slate-300"><Users size={40} /></div>}
+                                                        {user.profileImage ? <img src={user.profileImage} alt={user.name || "Admin profile"} className="w-full h-full object-cover" /> : <div className="w-full h-full bg-slate-50 flex items-center justify-center text-slate-300"><Users size={40} /></div>}
                                                     </div>
                                                     <div>
                                                         <h4 className="text-2xl font-black text-slate-900">{user.name}</h4>

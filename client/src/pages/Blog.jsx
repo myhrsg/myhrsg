@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { api } from "../services/api.js";
 import { Calendar, User, ArrowLeft, Share2, Linkedin, Twitter, Facebook } from "lucide-react";
+import SEOHead, { BASE_URL } from "../components/SEOHead.jsx";
 
 const Blog = () => {
   const { id } = useParams();
@@ -22,38 +23,15 @@ const Blog = () => {
     fetchArticle();
   }, [id]);
 
-  useEffect(() => {
-    if (article) {
-      // 1. Update browser tab title
-      document.title = article.metaTitle || `${article.title} | myHRSG`;
-
-      // Helper to upsert meta tags
-      const setMetaTag = (attribute, nameOrProperty, value) => {
-        if (!value) return;
-        let element = document.querySelector(`meta[${attribute}="${nameOrProperty}"]`);
-        if (!element) {
-          element = document.createElement("meta");
-          element.setAttribute(attribute, nameOrProperty);
-          document.head.appendChild(element);
-        }
-        element.setAttribute("content", value);
-      };
-
-      // 2. Set description meta tag
-      setMetaTag("name", "description", article.metaDescription || article.description);
-
-      // 3. Set Open Graph (Facebook/LinkedIn) meta tags
-      setMetaTag("property", "og:title", article.metaTitle || article.title);
-      setMetaTag("property", "og:description", article.metaDescription || article.description);
-      if (article.image) {
-        setMetaTag("property", "og:image", article.image);
-      }
-    }
-  }, [article]);
-
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 flex justify-center items-center">
+        <SEOHead
+          title="HR Insights & Thought Leadership Article"
+          description="Read curated HR insights, research, and thought leadership articles published by the myHRSG HR community in India."
+          path={`/blog/${id}`}
+          ogType="article"
+        />
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
       </div>
     );
@@ -62,7 +40,13 @@ const Blog = () => {
   if (!article) {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col justify-center items-center px-4">
-        <h2 className="text-2xl font-bold text-slate-800 mb-4">Article Not Found</h2>
+        <SEOHead
+          title="Article Not Found"
+          description="The requested HR article could not be found on myHRSG. Explore all published HR articles and insights in our Knowledge Hub."
+          path={`/blog/${id}`}
+          noindex
+        />
+        <h1 className="text-2xl font-bold text-slate-800 mb-4">Article Not Found</h1>
         <Link to="/articles" className="text-primary hover:underline flex items-center gap-2">
           <ArrowLeft size={16} /> Back to Articles
         </Link>
@@ -70,13 +54,43 @@ const Blog = () => {
     );
   }
 
-  const shareUrl = window.location.href;
+  const shareUrl = typeof window !== "undefined" ? window.location.href : `${BASE_URL}/blog/${article.slug || id}`;
+  const articleTitle = article.metaTitle || article.title;
+  const articleDesc = article.metaDescription || article.description || "Read this HR leadership and community insights article on myHRSG.";
 
   return (
     <div className="min-h-screen bg-white pt-24 pb-20">
+      <SEOHead
+        title={articleTitle}
+        description={articleDesc}
+        path={`/blog/${article.slug || id}`}
+        ogType="article"
+        ogImage={article.image || `${BASE_URL}/logo-myHRSG.jpeg`}
+        structuredData={{
+          "@context": "https://schema.org",
+          "@type": "Article",
+          headline: article.title,
+          description: articleDesc,
+          image: article.image || `${BASE_URL}/logo-myHRSG.jpeg`,
+          datePublished: article.date,
+          author: {
+            "@type": "Person",
+            name: article.author || "myHRSG Editorial",
+          },
+          publisher: {
+            "@type": "Organization",
+            name: "myHRSG",
+            logo: {
+              "@type": "ImageObject",
+              url: `${BASE_URL}/logo-myHRSG.jpeg`,
+            },
+          },
+          mainEntityOfPage: `${BASE_URL}/blog/${article.slug || id}`,
+        }}
+      />
       
       {/* Article Header */}
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center mb-12">
+      <header className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center mb-12">
         <Link 
           to="/articles" 
           className="inline-flex items-center gap-2 text-slate-400 hover:text-primary transition-colors font-bold text-xs uppercase tracking-widest mb-8"
@@ -105,7 +119,7 @@ const Blog = () => {
             {new Date(article.date).toLocaleDateString("en-US", { month: 'long', day: 'numeric', year: 'numeric' })}
           </div>
         </div>
-      </div>
+      </header>
 
       {/* Featured Image */}
       {article.image && (

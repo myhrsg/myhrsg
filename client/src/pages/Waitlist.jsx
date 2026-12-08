@@ -13,6 +13,7 @@ import {
   Sparkles
 } from "lucide-react";
 import { api } from "../services/api.js";
+import SEOHead from "../components/SEOHead.jsx";
 
 const Waitlist = () => {
   const navigate = useNavigate();
@@ -92,6 +93,12 @@ const Waitlist = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50/30 flex flex-col">
+      <SEOHead
+        title="Membership Application Under Review – Waitlist"
+        description="Your myHRSG membership application is currently under review."
+        path="/waitlist"
+        noindex
+      />
       {/* Minimal Header */}
       <header className="w-full px-6 py-5 flex items-center justify-between">
         <div className="flex items-center gap-3">

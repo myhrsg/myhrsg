@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../services/api.js";
 import { Calendar, User, ArrowRight, BookOpen } from "lucide-react";
 import StarBorder from "../components/StarBorder.jsx";
+import SEOHead from "../components/SEOHead.jsx";
 
 const Articles = () => {
   const [articles, setArticles] = useState([]);
@@ -35,10 +36,15 @@ const Articles = () => {
            
   return (
     <div className="min-h-screen bg-slate-50 pt-28 pb-20">
+      <SEOHead
+        title="HR Articles, GCC Research & Industry Insights"
+        description="Explore curated HR articles, Global Capability Center research, leadership playbooks, and industry insights from HR professionals at myHRSG."
+        path="/articles"
+      />
       <div className="max-w-[90rem] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10">
         
         {/* Header Section */}
-        <div className="text-center mb-16">
+        <header className="text-center mb-16">
           <div className="inline-flex items-center justify-center space-x-2 text-primary font-black uppercase tracking-widest text-[10px] sm:text-xs mb-4">
             <BookOpen size={14} />
             <span>Knowledge Hub</span>
@@ -49,7 +55,7 @@ const Articles = () => {
           <p className="text-slate-500 max-w-2xl mx-auto text-base sm:text-lg font-medium leading-relaxed">
             Explore our curated research, news, and deep dives into the rapidly evolving landscape of HR and Global Capability Centers.
           </p>
-        </div>                     
+        </header>                     
 
         {/* Articles Grid */}
         {loading ? (
@@ -99,9 +105,9 @@ const Articles = () => {
                       </div>
                     </div>
 
-                    <h3 className="text-xl sm:text-2xl font-serif text-slate-900 mb-4 group-hover:text-primary transition-colors line-clamp-2 leading-snug">
+                    <h2 className="text-xl sm:text-2xl font-serif text-slate-900 mb-4 group-hover:text-primary transition-colors line-clamp-2 leading-snug">
                       {article.title}
-                    </h3>
+                    </h2>
                     
                     <p className="text-slate-500 text-sm leading-relaxed mb-6 line-clamp-3 flex-1">
                       {article.description}

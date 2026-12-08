@@ -104,8 +104,8 @@ const Contact = () => {
         <div className="absolute inset-0 bg-gradient-to-b from-[#F8FAFC]/40 via-[#F8FAFC]/20 to-[#F8FAFC]" />
       </div>
       <SEOHead
-        title="Contact myHRSG – Get in Touch with India's HR Community"
-        description="Reach out to myHRSG for membership queries, partnerships, or collaboration. Email hello@myhrsg.org or call +91 9764-234-011."
+        title="Contact Us – Connect with India's HR Community"
+        description="Reach out to myHRSG for free membership queries, strategic partnerships, or event collaboration. Email hello@myhrsg.org or call +91 9764-234-011."
         path="/contact"
       />
       {/* Decorative Circles */}
@@ -250,7 +250,7 @@ const Contact = () => {
                   <Phone size={24} />
                 </div>
                 <div>
-                  <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">Call Us</h3>
+                  <h2 className="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">Call Us</h2>
                   <p className="text-xl font-bold text-slate-900 mb-1">+91 9764-234-011</p>
 
                 </div>
@@ -268,7 +268,7 @@ const Contact = () => {
                   <Mail size={24} />
                 </div>
                 <div>
-                  <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">Email Us</h3>
+                  <h2 className="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">Email Us</h2>
                   <p className="text-xl font-bold text-[#0051A1]">hello@myhrsg.org</p>
 
                 </div>
@@ -291,7 +291,7 @@ const Contact = () => {
                   <Instagram size={24} />
                 </div>
                 <div>
-                  <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">Follow Us</h3>
+                  <h2 className="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">Follow Us</h2>
                   <p className="text-xl font-bold text-[#0051A1]">@myhrsg</p>
                 </div>
               </a>

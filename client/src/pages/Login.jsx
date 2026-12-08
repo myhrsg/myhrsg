@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { API_URL } from "../config.js";
+import SEOHead from "../components/SEOHead.jsx";
 
 const Login = () => {
   const [role, setRole] = useState("member");
@@ -84,6 +85,12 @@ const Login = () => {
 
   return (
     <div className="pt-32 pb-20 min-h-screen flex items-center justify-center bg-slate-50">
+      <SEOHead
+        title="Member & Admin Login – Sign In to myHRSG Portal"
+        description="Sign in to your myHRSG account via LinkedIn, Google, or email to access HR community events, quizzes, and your member dashboard."
+        path="/login"
+        noindex
+      />
       <div className="max-w-md w-full px-4">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -94,9 +101,9 @@ const Login = () => {
             <ShieldCheck size={32} />
           </div>
 
-          <h2 className="text-3xl font-black text-slate-900 mb-4 tracking-tight">
+          <h1 className="text-3xl font-black text-slate-900 mb-4 tracking-tight">
             Welcome to myHRSG
-          </h2>
+          </h1>
           <p className="text-slate-500 text-sm font-medium mb-8 leading-relaxed">
             Select your role and sign in
           </p>

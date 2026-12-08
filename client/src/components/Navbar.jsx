@@ -124,8 +124,8 @@ export const Navbar = () => {
   ];
 
   return (
-    <>
-      <nav className="fixed top-0 left-0 w-full z-[60] bg-white/95 backdrop-blur-md border-b border-slate-100 py-1">
+    <header>
+      <nav aria-label="Main navigation" className="fixed top-0 left-0 w-full z-[60] bg-white/95 backdrop-blur-md border-b border-slate-100 py-1">
         <div className="max-w-[90rem] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10">
           <div className="flex justify-between py-2 items-center min-h-[5rem] gap-4">
             <Link to="/" className="flex items-center space-x-3 group shrink-0">
@@ -152,10 +152,13 @@ export const Navbar = () => {
                   onMouseLeave={() => setActiveDropdown(null)}
                 >
                   {link.dropdown ? (
-                    <button className="flex items-center gap-1 text-base font-semibold text-slate-600 hover:text-primary transition-colors whitespace-nowrap">
+                    <Link
+                      to={link.path}
+                      className={`flex items-center gap-1 text-base font-semibold transition-colors whitespace-nowrap hover:text-primary ${location.pathname === link.path ? "text-primary" : "text-slate-600"}`}
+                    >
                       {link.name}
                       <ChevronDown size={14} className={`transition-transform duration-300 ${activeDropdown === link.name ? 'rotate-180' : ''}`} />
-                    </button>
+                    </Link>
                   ) : (
                     <Link
                       to={link.path}
@@ -358,6 +361,6 @@ export const Navbar = () => {
           </motion.div>
         )}
       </AnimatePresence>
-    </>
+    </header>
   );
 };

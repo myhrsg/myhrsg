@@ -49,15 +49,15 @@ export const TestimonialSlider = ({ testimonials }) => {
             ).map((item, idx) => {
               if (!item) return null;
               const key = `${item._id}-${idx}`;
+              const CardWrapper = item.link ? "a" : "div";
+              const cardProps = item.link
+                ? { href: item.link, target: "_blank", rel: "noopener noreferrer" }
+                : {};
               return (
-                <div
+                <CardWrapper
                   key={key}
+                  {...cardProps}
                   className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-xl flex flex-col justify-between h-full group hover:shadow-2xl transition-all duration-300 cursor-pointer w-80 flex-shrink-0 whitespace-normal"
-                  onClick={() => {
-                    if (item.link) {
-                      window.open(item.link, '_blank', 'noopener,noreferrer');
-                    }
-                  }}
                 >
                   <div className="space-y-6">
                     {/* Video Thumbnail / Preview Container */}
@@ -96,7 +96,7 @@ export const TestimonialSlider = ({ testimonials }) => {
                       </div>
                     </div>
                   </div>
-                </div>
+                </CardWrapper>
               );
             })}
           </div>

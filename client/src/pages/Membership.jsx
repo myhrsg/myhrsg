@@ -98,8 +98,8 @@ const Membership = () => {
         <div className="absolute inset-0 bg-gradient-to-b from-[#F8FAFC]/40 via-[#F8FAFC]/20 to-[#F8FAFC]" />
       </div>
       <SEOHead
-        title="Join myHRSG | Free HR Membership India – Connect & Grow"
-        description="Become a member of India's fastest-growing HR community. Free access to events, mentorship circles, HR certifications & leadership programs."
+        title="Free HR Membership in India – Connect & Grow"
+        description="Become a member of India's fastest-growing HR community. Enjoy free access to events, mentorship circles, HR certifications, and leadership growth."
         path="/membership"
       />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

@@ -99,8 +99,8 @@ const About = () => {
   return (
     <div className="bg-white min-h-screen overflow-x-hidden">
       <SEOHead
-        title="About myHRSG – Our Mission, Vision & Mentors"
-        description="Learn about myHRSG, a not-for-profit HR forum driving societal growth through meaningful connections, mentorship & community impact across India."
+        title="About Our HR Forum – Mission, Vision & Mentors"
+        description="Learn about myHRSG, a not-for-profit HR forum driving societal growth through meaningful connections, mentorship, and community impact across India."
         path="/about"
       />
       {/* Hero Section */}
@@ -237,6 +237,7 @@ const About = () => {
                             href={mentor.linkedinUrl}
                             target="_blank"
                             rel="noreferrer"
+                            aria-label={`View ${mentor.name} on LinkedIn`}
                             className="p-3 bg-slate-50 rounded-xl text-slate-400 hover:text-primary hover:bg-primary/5 transition-all"
                           >
                             <Linkedin size={18} fill="currentColor" />
@@ -319,6 +320,7 @@ const About = () => {
                                   href={member.linkedinUrl}
                                   target="_blank"
                                   rel="noreferrer"
+                                  aria-label={`View ${member.name} on LinkedIn`}
                                   className="p-3 bg-slate-50 rounded-xl text-slate-400 hover:text-primary hover:bg-primary/5 transition-all"
                                 >
                                   <Linkedin size={18} fill="currentColor" />
@@ -340,7 +342,7 @@ const About = () => {
           <h2 className="text-3xl font-black text-slate-900 mb-8">Want to be a part of our journey?</h2>
           <div className="flex justify-center">
             <Link to="/contact">
-              <StarBorder>Get in Touch</StarBorder>
+              <StarBorder as="div">Get in Touch</StarBorder>
             </Link>
           </div>
         </section>

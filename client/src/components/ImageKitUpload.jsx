@@ -67,7 +67,7 @@ export const ImageKitUpload = ({ onUploadSuccess, limit = 10 }) => {
       <div className="flex flex-wrap gap-3">
         {previewImages.map((src, idx) => (
           <div key={idx} className="relative w-20 h-20 rounded-xl overflow-hidden border border-slate-100 group">
-            <img src={`${src}?tr=w-200,h-200`} className="w-full h-full object-cover" />
+            <img src={`${src}?tr=w-200,h-200`} alt={`Uploaded event preview ${idx + 1}`} className="w-full h-full object-cover" />
             <button 
                 type="button"
                 onClick={() => removeImage(src)}

@@ -21,6 +21,7 @@ import {
   Sparkles
 } from "lucide-react";
 import { api } from "../services/api.js";
+import SEOHead from "../components/SEOHead.jsx";
 
 const StatusBadge = ({ status }) => {
   const map = {
@@ -119,6 +120,12 @@ export const Profile = () => {
 
   return (
     <div className="h-screen bg-white pt-24 flex flex-col">
+      <SEOHead
+        title="Member Dashboard – Your myHRSG Profile & Events"
+        description="Manage your myHRSG member profile, upcoming HR events, and community access."
+        path="/profile"
+        noindex
+      />
       {/* ── Mobile Header ─────────────────────────────────────────── */}
       <header className="xl:hidden h-16 flex items-center px-6 bg-white z-40 flex-shrink-0">
         <div className="flex items-center gap-3">
@@ -193,7 +200,7 @@ export const Profile = () => {
         </aside>
 
         {/* ── Main Content ─────────────────────────────────────── */}
-        <main className="flex-grow overflow-y-auto bg-slate-50/30 p-8 pt-6">
+        <div className="flex-grow overflow-y-auto bg-slate-50/30 p-8 pt-6">
           <div className="max-w-5xl mx-auto space-y-8">
             {/* Header */}
             <div className="flex justify-between items-center">
@@ -623,7 +630,7 @@ export const Profile = () => {
               </motion.div>
             )}
           </div>
-        </main>
+        </div>
       </div>
     </div>
   );

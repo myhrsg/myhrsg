@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { motion } from "motion/react";
 import { ArrowRight, Trophy, Loader2, CheckCircle2, XCircle } from "lucide-react";
 import { api } from "../../services/api.js";
+import SEOHead from "../../components/SEOHead.jsx";
 
 const CircularProgress = ({ current, total, size = 120, strokeWidth = 8, isPercentage = false }) => {
   const radius = (size - strokeWidth) / 2;
@@ -101,9 +102,23 @@ export const HRQuiz = () => {
 
   if (loading) {
     return (
-        <div className="pt-32 pb-12 flex flex-col items-center justify-center min-h-screen bg-slate-50">
-            <Loader2 className="text-primary animate-spin mb-4" size={40} />
-            <p className="text-slate-400 font-bold text-[10px] uppercase tracking-[0.2em]">Preparing assessment...</p>
+        <div className="pt-24 pb-12 bg-slate-50/50 min-h-screen">
+            <SEOHead
+              title="HR Knowledge Quiz – Test Your HR Fundamentals"
+              description="Challenge yourself with the interactive myHRSG HR Quiz. Play, learn, and sharpen your human resources fundamentals across core HR domains today."
+              path="/quiz"
+            />
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+              <header className="mb-12 text-center lg:text-left">
+                <h1 className="text-2xl lg:text-3xl font-black text-slate-900 tracking-tight font-serif inline-block border-b-4 border-primary/10 pb-2">
+                  Quizzes – Let's Play, Learn, and Sharpen Your HR Basics
+                </h1>
+              </header>
+              <div className="py-20 flex flex-col items-center justify-center">
+                <Loader2 className="text-primary animate-spin mb-4" size={40} />
+                <p className="text-slate-400 font-bold text-[10px] uppercase tracking-[0.2em]">Preparing assessment...</p>
+              </div>
+            </div>
         </div>
     );
   }
@@ -111,7 +126,12 @@ export const HRQuiz = () => {
   if (questions.length === 0) {
     return (
         <div className="pt-32 pb-12 flex flex-col items-center justify-center min-h-screen bg-slate-50 text-center px-4">
-            <h2 className="text-xl font-bold text-slate-900 mb-2">Quiz Coming Soon!</h2>
+            <SEOHead
+              title="HR Knowledge Quiz – Test Your HR Fundamentals"
+              description="Challenge yourself with the interactive myHRSG HR Quiz. Play, learn, and sharpen your human resources fundamentals across core HR domains today."
+              path="/quiz"
+            />
+            <h1 className="text-xl font-bold text-slate-900 mb-2">Quiz Coming Soon!</h1>
             <p className="text-slate-500 font-medium text-sm">The assessment team is currently curating new content.</p>
         </div>
     );
@@ -121,14 +141,19 @@ export const HRQuiz = () => {
 
   return (
     <div className="pt-24 pb-12 bg-slate-50/50 min-h-screen">
+      <SEOHead
+        title="HR Knowledge Quiz – Test Your HR Fundamentals"
+        description="Challenge yourself with the interactive myHRSG HR Quiz. Play, learn, and sharpen your human resources fundamentals across core HR domains today."
+        path="/quiz"
+      />
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Quiz Header */}
-        <div className="mb-12 text-center lg:text-left">
-          <h2 className="text-2xl lg:text-3xl font-black text-slate-900 tracking-tight font-serif inline-block border-b-4 border-primary/10 pb-2">
+        <header className="mb-12 text-center lg:text-left">
+          <h1 className="text-2xl lg:text-3xl font-black text-slate-900 tracking-tight font-serif inline-block border-b-4 border-primary/10 pb-2">
             Quizzes – Let's Play, Learn, and Sharpen Your HR Basics
-          </h2>
-        </div>
+          </h1>
+        </header>
 
         <div className="flex flex-col lg:flex-row gap-16 items-center lg:items-center">
             {!showResult ? (

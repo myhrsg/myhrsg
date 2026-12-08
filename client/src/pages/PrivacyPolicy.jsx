@@ -10,8 +10,8 @@ const PrivacyPolicy = () => {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 py-12 px-4 sm:px-6 lg:px-8">
       <SEOHead
-        title="Privacy Policy"
-        description="myHRSG Privacy Policy explains how we handle personal information when you use our website, join our community, or contact us."
+        title="Privacy Policy & Data Protection Practices"
+        description="Read the myHRSG Privacy Policy to learn how we collect, use, protect, and respect your personal information across our HR community and events."
         path="/privacy-policy"
       />
       <div className="max-w-4xl mx-auto bg-white p-8 md:p-12 rounded-2xl shadow-sm border border-slate-200">
@@ -29,14 +29,14 @@ const PrivacyPolicy = () => {
             myHRSG Privacy Policy
           </h1>
           <p className="mt-2 text-sm text-slate-500 font-medium">
-            URL: <span className="text-slate-700">www.myhrsg.org/privacy-policy</span> | Last updated: <time dateTime="2026-10-29">29 October 2026</time>
+            URL: <span className="text-slate-700">myhrsg.org/privacy-policy</span> | Last updated: <time dateTime="2026-10-29">29 October 2026</time>
           </p>
         </header>
 
         {/* Content Body */}
         <article className="prose prose-slate max-w-none space-y-6 text-slate-600 leading-relaxed">
           <p className="text-base sm:text-lg text-slate-700 font-normal">
-            <strong>myHRSG</strong> respects your privacy. This policy explains how we handle personal information when you use <a href="https://www.myhrsg.org" className="text-[#0a66c2] hover:underline font-medium">www.myhrsg.org</a>, join our community, take part in events, contact us or submit a sponsorship or partnership enquiry, including through our social media lead forms.
+            <strong>myHRSG</strong> respects your privacy. This policy explains how we handle personal information when you use <a href="https://myhrsg.org" className="text-[#0a66c2] hover:underline font-medium">myhrsg.org</a>, join our community, take part in events, contact us or submit a sponsorship or partnership enquiry, including through our social media lead forms.
           </p>
 
           <section>

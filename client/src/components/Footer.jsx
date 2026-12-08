@@ -25,7 +25,7 @@ export const Footer = () => (
           </p>
         </div>
         <div>
-          <h4 className="text-lg font-bold mb-8">Quick Links</h4>
+          <h2 className="text-lg font-bold font-sans mb-8">Quick Links</h2>
           <ul className="space-y-4 text-gray-400">
             <li>
               <Link
@@ -71,15 +71,19 @@ export const Footer = () => (
           </ul>
         </div>
         <div>
-          <h4 className="text-lg font-bold mb-8">Contact Info</h4>
+          <h2 className="text-lg font-bold font-sans mb-8">Contact Info</h2>
           <ul className="space-y-6 text-gray-400">
             <li className="flex items-start space-x-3">
               <Mail size={20} className="text-[#0A66C2] mt-1" />
-              <span>hello@myhrsg.org</span>
+              <a href="mailto:hello@myhrsg.org" className="hover:text-white transition-colors">
+                hello@myhrsg.org
+              </a>
             </li>
             <li className="flex items-start space-x-3">
               <Zap size={20} className="text-[#0A66C2] mt-1" />
-              <span>+91 9764-234-011</span>
+              <a href="tel:+919764234011" className="hover:text-white transition-colors">
+                +91 9764-234-011
+              </a>
             </li>
             <li className="flex items-center space-x-6 pt-4">
               <a 

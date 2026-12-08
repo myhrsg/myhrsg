@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { motion } from "motion/react";
 import { UserCircle, ArrowRight, ShieldCheck, Loader2 } from "lucide-react";
 import { API_URL } from "../config.js";
+import SEOHead from "../components/SEOHead.jsx";
 
 export const CompleteProfile = () => {
   const navigate = useNavigate();
@@ -100,6 +101,12 @@ export const CompleteProfile = () => {
   if (status === "waitlist") {
     return (
       <div className="pt-32 pb-20 min-h-screen flex items-center justify-center bg-white">
+        <SEOHead
+          title="Profile Completed – Membership Under Review"
+          description="Your myHRSG profile has been completed and submitted for membership review."
+          path="/complete-profile"
+          noindex
+        />
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -108,16 +115,16 @@ export const CompleteProfile = () => {
           <div className="w-20 h-20 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-8">
             <ShieldCheck size={40} />
           </div>
-          <h2 className="text-3xl font-black text-slate-900 mb-4 tracking-tight">Profile Completed!</h2>
+          <h1 className="text-3xl font-black text-slate-900 mb-4 tracking-tight">Profile Completed!</h1>
           <p className="text-lg text-slate-500 font-medium leading-relaxed mb-10">
             Thank you for providing your details. Your application is now on the **Waitlist** for review. We'll notify you soon!
           </p>
-          <button
-            onClick={() => navigate("/")}
-            className="w-full bg-slate-900 text-white py-4 rounded-xl font-black uppercase tracking-widest text-xs hover:bg-black transition-all shadow-xl"
+          <Link
+            to="/"
+            className="block text-center w-full bg-slate-900 text-white py-4 rounded-xl font-black uppercase tracking-widest text-xs hover:bg-black transition-all shadow-xl"
           >
             Back to Home
-          </button>
+          </Link>
         </motion.div>
       </div>
     );
@@ -125,6 +132,12 @@ export const CompleteProfile = () => {
 
   return (
     <div className="pt-32 pb-20 min-h-screen flex items-center justify-center bg-slate-50">
+      <SEOHead
+        title="Complete Your Profile – Member Onboarding"
+        description="Complete your myHRSG member profile to finalize your HR community registration."
+        path="/complete-profile"
+        noindex
+      />
       <div className="max-w-md w-full px-4">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -135,7 +148,7 @@ export const CompleteProfile = () => {
             <div className="w-16 h-16 bg-[#0A66C2]/10 text-[#0A66C2] rounded-2xl flex items-center justify-center mx-auto mb-6">
               <UserCircle size={32} />
             </div>
-            <h2 className="text-3xl font-black text-slate-900 mb-3 tracking-tight">Almost There</h2>
+            <h1 className="text-3xl font-black text-slate-900 mb-3 tracking-tight">Almost There</h1>
             <p className="text-sm text-slate-500 font-medium px-4">
               Please complete your {user.role} profile to continue.
             </p>

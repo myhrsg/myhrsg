@@ -1,10 +1,12 @@
 User-agent: *
+Allow: /
 Disallow: /admin/
 Disallow: /api/
 Disallow: /private/
 Disallow: /login
 Disallow: /complete-profile
 Disallow: /verify-otp
-Allow: /
+Disallow: /waitlist
+Disallow: /profile
 
-Sitemap: https://www.myhrsg.org/sitemap.xml
+Sitemap: https://myhrsg.org/sitemap.xml

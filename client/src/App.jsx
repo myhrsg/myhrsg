@@ -33,6 +33,7 @@ import { VerifyOTP } from "./pages/VerifyOTP.jsx";
 import Articles from "./pages/Articles.jsx";
 import Blog from "./pages/Blog.jsx";
 import PrivacyPolicy from "./pages/PrivacyPolicy.jsx";
+import SEOHead from "./components/SEOHead.jsx";
 
 // --- Waitlist Gate: redirects pending members away from protected routes ---
 // --- Also forces incomplete profiles to /complete-profile ---
@@ -134,16 +135,45 @@ const AppContent = () => {
               <Route 
                 path="/admin" 
                 element={
-                  localStorage.getItem("token") ? (
-                    JSON.parse(localStorage.getItem("user"))?.role?.toLowerCase() === "admin" ? (
-                      <AdminDashboard />
-                    ) : (
-                      <Home />
-                    )
+                  typeof window !== "undefined" && localStorage.getItem("token") ? (
+                    (() => {
+                      try {
+                        return JSON.parse(localStorage.getItem("user"))?.role?.toLowerCase() === "admin" ? (
+                          <AdminDashboard />
+                        ) : (
+                          <Home />
+                        );
+                      } catch {
+                        return <Login />;
+                      }
+                    })()
                   ) : (
                     <Login />
                   )
                 } 
+              />
+              <Route
+                path="*"
+                element={
+                  <div className="min-h-[70vh] flex flex-col items-center justify-center px-4 text-center py-32">
+                    <SEOHead
+                      title="Page Not Found – Return to myHRSG Home"
+                      description="The page you are looking for could not be found on myHRSG."
+                      path={location.pathname}
+                      noindex
+                    />
+                    <h1 className="text-4xl font-black text-slate-900 mb-4">Page Not Found</h1>
+                    <p className="text-slate-600 mb-8 max-w-md">
+                      The page you are looking for doesn't exist or may have been moved.
+                    </p>
+                    <Link
+                      to="/"
+                      className="bg-primary text-white px-8 py-3 rounded-xl font-bold hover:bg-primary-dark transition-colors"
+                    >
+                      Back to Home
+                    </Link>
+                  </div>
+                }
               />
             </Routes>
           </WaitlistGate>
@@ -154,11 +184,19 @@ const AppContent = () => {
   );
 };
 
+export function AppShell() {
+  return (
+    <>
+      <ScrollToTop />
+      <AppContent />
+    </>
+  );
+}
+
 function App() {
   return (
     <Router>
-      <ScrollToTop />
-      <AppContent />
+      <AppShell />
     </Router>
   );
 }

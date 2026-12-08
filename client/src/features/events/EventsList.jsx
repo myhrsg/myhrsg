@@ -162,8 +162,8 @@ export const EventsList = () => {
     return (
         <div className="pt-24 pb-12 bg-white min-h-screen overflow-x-hidden">
             <SEOHead
-                title="HR Events & Workshops in India | myHRSG Community"
-                description="Discover upcoming HR events, workshops & networking meetups organized by myHRSG across Pune, Mumbai, Nagpur & more Indian cities."
+                title="HR Events, Workshops & Community Meetups in India"
+                description="Discover upcoming HR events, workshops, and networking meetups organized by myHRSG across Pune, Mumbai, Nagpur, and leading Indian cities today."
                 path="/events"
             />
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -462,7 +462,7 @@ export const EventsList = () => {
                                                 <img src={item.img} alt={item.title} className="w-full h-full object-cover object-top group-hover/card:scale-110 transition-transform duration-700" />
                                                 <div className="absolute inset-0 bg-gradient-to-t from-slate-900/80 via-transparent to-transparent opacity-100 md:opacity-0 md:group-hover/card:opacity-100 transition-opacity duration-300" />
                                                 <div className="absolute bottom-6 left-6 right-6 opacity-100 translate-y-0 md:opacity-0 md:translate-y-4 md:group-hover/card:opacity-100 md:group-hover/card:translate-y-0 transition-all duration-300 whitespace-normal">
-                                                    <h4 className="text-white font-black text-lg">{item.title}</h4>
+                                                    <h3 className="text-white font-black text-lg font-sans">{item.title}</h3>
                                                 </div>
                                             </a>
                                         ))}

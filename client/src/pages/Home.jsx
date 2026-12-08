@@ -103,8 +103,8 @@ const Home = () => {
   return (
     <div className="bg-white min-h-screen text-slate-900 overflow-x-hidden">
       <SEOHead
-        title="myHRSG – India's HR Community for Societal Growth"
-        description="Join myHRSG, a not-for-profit HR forum connecting 500+ professionals across India. Free membership, events, mentorship & certifications for HR practitioners."
+        title="myHRSG – India's Premier HR Community for Societal Growth"
+        description="Join myHRSG, a not-for-profit HR forum connecting 500+ professionals across India. Free membership, events, mentorship & certifications for HR leaders."
         path="/"
         structuredData={{
           "@context": "https://schema.org",
@@ -113,7 +113,7 @@ const Home = () => {
             "@type": "ListItem",
             "position": 1,
             "name": "Home",
-            "item": "https://www.myhrsg.org/"
+            "item": "https://myhrsg.org/"
           }]
         }}
       />
@@ -299,11 +299,12 @@ const Home = () => {
                   Latest News & Insights
                 </h2>
               </div>
-              <Link to="/articles" className="shrink-0">
-                <button className="bg-slate-900 text-white hover:bg-slate-800 px-6 py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider transition-all shadow-xl shadow-slate-900/10 flex items-center gap-2 group">
-                  <span>View All Articles</span>
-                  <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
-                </button>
+              <Link
+                to="/articles"
+                className="shrink-0 bg-slate-900 text-white hover:bg-slate-800 px-6 py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider transition-all shadow-xl shadow-slate-900/10 flex items-center gap-2 group"
+              >
+                <span>View All Articles</span>
+                <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
               </Link>
             </div>
 

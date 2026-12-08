@@ -115,8 +115,8 @@ const Partners = () => {
   return (
     <div className="bg-[#F8FAFC] min-h-screen relative z-0 overflow-x-hidden">
       <SEOHead
-        title="Partner with myHRSG – HR Sponsorship & Collaboration"
-        description="Become a strategic partner or sponsor of myHRSG. Gain brand visibility, speaking opportunities & access to India's HR leader network."
+        title="Strategic HR Partnerships & Event Sponsorships"
+        description="Become a strategic partner or sponsor of myHRSG. Gain brand visibility, speaking opportunities, and direct access to India's HR leader network."
         path="/partners"
       />
       {/* ── Background Image with Lighter Overlay ────────────────── */}
@@ -144,14 +144,14 @@ const Partners = () => {
           </p>
 
           <div className="flex justify-center">
-            <button
-              type="button"
+            <a
+              href="#inquiry-form"
               onClick={scrollToForm}
               className="btn-primary shadow-xl shadow-primary/25 hover:shadow-primary/40 hover:scale-105 transition-all text-xs uppercase tracking-[0.2em] font-black py-4 px-8 flex items-center gap-3 cursor-pointer"
             >
               Become a Partner
               <ArrowRight size={16} />
-            </button>
+            </a>
           </div>
         </motion.div>
       </section>
@@ -164,21 +164,34 @@ const Partners = () => {
                 {/* Film Reel Mode (Carousel) Always Active */}
                 <div className="flex gap-8 group">
                   <div className="flex gap-8 animate-marquee whitespace-nowrap py-4">
-                    {[...displaySponsors, ...displaySponsors, ...displaySponsors].map((sponsor, idx) => (
-                      <motion.a
-                        key={`${sponsor._id}-${idx}`}
-                        href={sponsor.websiteUrl ? (sponsor.websiteUrl.startsWith('http') ? sponsor.websiteUrl : `https://${sponsor.websiteUrl}`) : '#'}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex-shrink-0 flex items-center justify-center p-10 h-52 md:h-64 aspect-square bg-white rounded-[2.5rem] border border-slate-100 shadow-[0_10px_30px_rgba(0,0,0,0.02)] hover:border-primary/20 hover:shadow-[0_20px_50px_rgba(10,102,194,0.08)] transition-all duration-500 mx-2"
-                      >
+                    {[...displaySponsors, ...displaySponsors, ...displaySponsors].map((sponsor, idx) => {
+                      const cardClass = "flex-shrink-0 flex items-center justify-center p-10 h-52 md:h-64 aspect-square bg-white rounded-[2.5rem] border border-slate-100 shadow-[0_10px_30px_rgba(0,0,0,0.02)] hover:border-primary/20 hover:shadow-[0_20px_50px_rgba(10,102,194,0.08)] transition-all duration-500 mx-2";
+                      const imgEl = (
                         <img
                           src={sponsor.logo}
                           alt={sponsor.name}
                           className="max-w-full max-h-full object-contain filter grayscale opacity-60 group-hover:grayscale-0 group-hover:opacity-100 transition-all duration-500 scale-95 group-hover:scale-105"
                         />
-                      </motion.a>
-                    ))}
+                      );
+                      return sponsor.websiteUrl ? (
+                        <motion.a
+                          key={`${sponsor._id}-${idx}`}
+                          href={sponsor.websiteUrl.startsWith('http') ? sponsor.websiteUrl : `https://${sponsor.websiteUrl}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={cardClass}
+                        >
+                          {imgEl}
+                        </motion.a>
+                      ) : (
+                        <motion.div
+                          key={`${sponsor._id}-${idx}`}
+                          className={cardClass}
+                        >
+                          {imgEl}
+                        </motion.div>
+                      );
+                    })}
                   </div>
                 </div>
             </div>
@@ -208,7 +221,7 @@ const Partners = () => {
                   <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center mb-6 text-primary group-hover:bg-primary group-hover:text-white transition-all">
                     <CheckCircle size={20} />
                   </div>
-                  <h4 className="font-black text-slate-900 mb-2 uppercase text-xs tracking-widest">{reason.title}</h4>
+                  <h3 className="font-sans font-black text-slate-900 mb-2 uppercase text-xs tracking-widest">{reason.title}</h3>
                   <p className="text-xs text-slate-500 leading-relaxed font-bold">{reason.desc}</p>
                 </div>
               ))}

@@ -19,9 +19,16 @@ import {
   FileText,
   GraduationCap,
   Settings,
-  BookOpen
+  BookOpen,
+  Building2,
+  User
 } from "lucide-react";
 import StarBorder from "./StarBorder.jsx";
+import {
+  getDefaultAuthDestination,
+  hasCorporateMembership,
+  hasIndividualAccess,
+} from "../utils/authRedirect.js";
 
 export const Navbar = () => {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -57,12 +64,13 @@ export const Navbar = () => {
         if (data?.user) {
           localStorage.setItem("user", JSON.stringify(data.user));
           setUser(data.user);
-          
+
           // Force redirect if profile is incomplete and user is not already on completion/login/otp/waitlist/profile pages
-          const exemptPaths = ["/complete-profile", "/login", "/verify-otp", "/waitlist", "/profile"];
+          const exemptPaths = ["/complete-profile", "/login", "/verify-otp", "/waitlist", "/profile", "/corporate/dashboard", "/corporate-membership"];
           const isExempt = exemptPaths.some(p => location.pathname.startsWith(p));
-          
-          if (!data.user.isProfileComplete && !isExempt) {
+          const isCorporateOnly = hasCorporateMembership(data.user) && !hasIndividualAccess(data.user);
+
+          if (!data.user.isProfileComplete && !isExempt && !isCorporateOnly) {
             navigate("/complete-profile", { replace: true });
           }
         }
@@ -118,7 +126,14 @@ export const Navbar = () => {
         ] : []),
       ]
     },
-    { name: "Membership", path: "/membership" },
+    {
+      name: "Membership",
+      path: "/membership",
+      dropdown: [
+        { name: "Individual Membership", path: "/membership", icon: User },
+        { name: "Corporate Membership", path: "/corporate-membership", icon: Building2 },
+      ]
+    },
     { name: "Partners & Sponsors", path: "/partners" },
     { name: "Contact Us", path: "/contact" },
   ];
@@ -216,7 +231,7 @@ export const Navbar = () => {
               {user ? (
                 <div className="ml-4 flex items-center gap-2">
                   <Link
-                    to={user?.status === "pending" && user?.isProfileComplete ? "/waitlist" : user?.role?.toLowerCase() === "admin" ? "/admin" : "/profile"}
+                    to={getDefaultAuthDestination(user)}
                     className="flex items-center gap-2 border border-slate-100 bg-white px-4 py-2 rounded-xl text-sm font-bold text-slate-700 hover:border-primary/30 hover:text-primary transition-all shadow-sm"
                   >
                     {user.profileImage ? (
@@ -229,8 +244,19 @@ export const Navbar = () => {
                     <LayoutDashboard size={14} />
                     Dashboard
                   </Link>
+                  {hasCorporateMembership(user) && hasIndividualAccess(user) && (
+                    <Link
+                      to={location.pathname.startsWith("/corporate") ? (user.role?.toLowerCase() === "admin" ? "/admin" : "/profile") : "/corporate/dashboard"}
+                      className="flex items-center gap-1.5 border border-primary/20 bg-primary/5 px-3 py-2 rounded-xl text-xs font-bold text-primary hover:bg-primary/10 transition-all"
+                      title="Switch Workspace"
+                    >
+                      <Building2 size={14} />
+                      {location.pathname.startsWith("/corporate") ? "Individual" : "Corporate"}
+                    </Link>
+                  )}
                   <button
                     onClick={handleLogout}
+                    aria-label="Sign Out"
                     className="p-2.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all"
                   >
                     <LogOut size={16} />
@@ -246,7 +272,7 @@ export const Navbar = () => {
 
             <div className="xl:hidden flex items-center gap-4">
               {user && (
-                <Link to={user?.status === "pending" && user?.isProfileComplete ? "/waitlist" : user?.role?.toLowerCase() === "admin" ? "/admin" : "/profile"} className="w-9 h-9 bg-primary/10 rounded-xl flex items-center justify-center text-primary font-black text-xs">
+                <Link to={getDefaultAuthDestination(user)} className="w-9 h-9 bg-primary/10 rounded-xl flex items-center justify-center text-primary font-black text-xs">
                   {user.name?.charAt(0).toUpperCase()}
                 </Link>
               )}
@@ -348,6 +374,17 @@ export const Navbar = () => {
                   <span>Login / Register</span>
                 </Link>
               </div>
+            )}
+
+            {user && hasCorporateMembership(user) && hasIndividualAccess(user) && (
+              <Link
+                to={location.pathname.startsWith("/corporate") ? (user.role?.toLowerCase() === "admin" ? "/admin" : "/profile") : "/corporate/dashboard"}
+                onClick={() => setIsMobileOpen(false)}
+                className="w-full flex items-center justify-center gap-2 p-4 bg-primary/5 text-primary font-black uppercase tracking-widest text-xs border border-primary/20 rounded-2xl"
+              >
+                <Building2 size={16} />
+                {location.pathname.startsWith("/corporate") ? "Switch to Individual View" : "Switch to Corporate Dashboard"}
+              </Link>
             )}
 
             {user && (

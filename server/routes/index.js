@@ -15,6 +15,7 @@ import cronRoutes from "./cronRoutes.js";
 import articleRoutes from "./articleRoutes.js";
 import configRoutes from "./configRoutes.js";
 import testimonialRoutes from "./testimonialRoutes.js";
+import corporateRoutes from "./corporateRoutes.js";
 
 const router = Router();
 
@@ -44,6 +45,7 @@ router.use("/whatsapp-communities", whatsappCommunityRoutes);
 router.use("/articles", articleRoutes);
 router.use("/config", configRoutes);
 router.use("/testimonials", testimonialRoutes);
+router.use("/corporate", corporateRoutes);
 
 // Cron Jobs (Vercel scheduled)
 router.use("/cron", cronRoutes);

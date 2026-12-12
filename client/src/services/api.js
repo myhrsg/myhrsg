@@ -323,5 +323,97 @@ export const api = {
     reorderWhatsAppCommunities: async (ids) => {
         const res = await axios.put(`${API_URL}/whatsapp-communities/reorder`, { ids }, { headers: getAuthHeader() });
         return res.data;
+    },
+
+    // Corporate Membership
+    submitCorporateInquiry: async (data) => {
+        const res = await axios.post(`${API_URL}/corporate/inquiries`, data);
+        return res.data;
+    },
+    getCorporateMembershipMe: async () => {
+        const res = await axios.get(`${API_URL}/corporate/me`, { headers: getAuthHeader() });
+        return res.data;
+    },
+    getCorporateDashboard: async () => {
+        const res = await axios.get(`${API_URL}/corporate/dashboard`, { headers: getAuthHeader() });
+        return res.data;
+    },
+    updateCorporateOrganisation: async (data) => {
+        const res = await axios.put(`${API_URL}/corporate/organisation`, data, { headers: getAuthHeader() });
+        return res.data;
+    },
+    getCorporateRepresentatives: async () => {
+        const res = await axios.get(`${API_URL}/corporate/representatives`, { headers: getAuthHeader() });
+        return res.data;
+    },
+    inviteCorporateRepresentative: async (data) => {
+        const res = await axios.post(`${API_URL}/corporate/representatives`, data, { headers: getAuthHeader() });
+        return res.data;
+    },
+    updateCorporateRepresentative: async (memberId, data) => {
+        const res = await axios.patch(`${API_URL}/corporate/representatives/${memberId}`, data, { headers: getAuthHeader() });
+        return res.data;
+    },
+    getCorporateOpportunities: async (params = {}) => {
+        const res = await axios.get(`${API_URL}/corporate/opportunities`, { headers: getAuthHeader(), params });
+        return res.data;
+    },
+    getCorporateActivity: async (params = {}) => {
+        const res = await axios.get(`${API_URL}/corporate/activity`, { headers: getAuthHeader(), params });
+        return res.data;
+    },
+    createCorporateRequest: async (data) => {
+        const res = await axios.post(`${API_URL}/corporate/requests`, data, { headers: getAuthHeader() });
+        return res.data;
+    },
+    updateCorporateRequest: async (requestId, data) => {
+        const res = await axios.patch(`${API_URL}/corporate/requests/${requestId}`, data, { headers: getAuthHeader() });
+        return res.data;
+    },
+
+    // Super-Admin Corporate Membership Management
+    getAdminCorporateInquiries: async (params = {}) => {
+        const res = await axios.get(`${API_URL}/corporate/admin/inquiries`, { headers: getAuthHeader(), params });
+        return res.data;
+    },
+    updateAdminCorporateInquiry: async (inquiryId, data) => {
+        const res = await axios.patch(`${API_URL}/corporate/admin/inquiries/${inquiryId}`, data, { headers: getAuthHeader() });
+        return res.data;
+    },
+    onboardCorporateInquiry: async (inquiryId, data) => {
+        const res = await axios.post(`${API_URL}/corporate/admin/inquiries/${inquiryId}/onboard`, data, { headers: getAuthHeader() });
+        return res.data;
+    },
+    createAdminOrganisation: async (data) => {
+        const res = await axios.post(`${API_URL}/corporate/admin/organisations`, data, { headers: getAuthHeader() });
+        return res.data;
+    },
+    getAdminOrganisations: async (params = {}) => {
+        const res = await axios.get(`${API_URL}/corporate/admin/organisations`, { headers: getAuthHeader(), params });
+        return res.data;
+    },
+    updateAdminOrganisation: async (orgId, data) => {
+        const res = await axios.patch(`${API_URL}/corporate/admin/organisations/${orgId}`, data, { headers: getAuthHeader() });
+        return res.data;
+    },
+    getAdminCorporateRequests: async (params = {}) => {
+        const res = await axios.get(`${API_URL}/corporate/admin/requests`, { headers: getAuthHeader(), params });
+        return res.data;
+    },
+    updateAdminCorporateRequest: async (requestId, data) => {
+        const res = await axios.patch(`${API_URL}/corporate/admin/requests/${requestId}`, data, { headers: getAuthHeader() });
+        return res.data;
+    },
+    getAdminCorporateOpportunities: async () => {
+        const res = await axios.get(`${API_URL}/corporate/admin/opportunities`, { headers: getAuthHeader() });
+        return res.data;
+    },
+    createAdminCorporateOpportunity: async (data) => {
+        const res = await axios.post(`${API_URL}/corporate/admin/opportunities`, data, { headers: getAuthHeader() });
+        return res.data;
+    },
+    updateAdminCorporateOpportunity: async (oppId, data) => {
+        const res = await axios.patch(`${API_URL}/corporate/admin/opportunities/${oppId}`, data, { headers: getAuthHeader() });
+        return res.data;
     }
 };

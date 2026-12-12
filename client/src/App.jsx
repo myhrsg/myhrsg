@@ -1,5 +1,5 @@
 import { useState, useEffect, createContext, useContext } from "react";
-import { BrowserRouter as Router, Routes, Route, Link, useNavigate, useLocation } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, Link, Navigate, useNavigate, useLocation } from "react-router-dom";
 
 export const ConfigContext = createContext();
 import { ArrowRight } from "lucide-react";
@@ -33,7 +33,16 @@ import { VerifyOTP } from "./pages/VerifyOTP.jsx";
 import Articles from "./pages/Articles.jsx";
 import Blog from "./pages/Blog.jsx";
 import PrivacyPolicy from "./pages/PrivacyPolicy.jsx";
+import CorporateMembership from "./pages/CorporateMembership.jsx";
+import CorporateLayout from "./pages/corporate/CorporateLayout.jsx";
+import CorporateHome from "./pages/corporate/CorporateHome.jsx";
+import PillarDetail from "./pages/corporate/PillarDetail.jsx";
+import MyMembership from "./pages/corporate/MyMembership.jsx";
+import MyOrganisation from "./pages/corporate/MyOrganisation.jsx";
+import MyActivity from "./pages/corporate/MyActivity.jsx";
+import ExploreOpportunities from "./pages/corporate/ExploreOpportunities.jsx";
 import SEOHead from "./components/SEOHead.jsx";
+import { hasCorporateMembership, hasIndividualAccess } from "./utils/authRedirect.js";
 
 // --- Waitlist Gate: redirects pending members away from protected routes ---
 // --- Also forces incomplete profiles to /complete-profile ---
@@ -51,9 +60,14 @@ const WaitlistGate = ({ children }) => {
       const isProfileComplete = user.isProfileComplete;
 
       // Pages that should never be redirected away from
-      const exemptPaths = ["/login", "/verify-otp", "/complete-profile", "/waitlist", "/privacy-policy"];
+      const exemptPaths = ["/login", "/verify-otp", "/complete-profile", "/waitlist", "/privacy-policy", "/corporate-membership", "/corporate/dashboard"];
       const isExempt = exemptPaths.some(p => location.pathname.startsWith(p));
       if (isExempt) return;
+
+      // Corporate-only accounts (no individual profile required) should not be forced into individual onboarding
+      if (hasCorporateMembership(user) && !hasIndividualAccess(user)) {
+        return;
+      }
 
       // If profile is NOT complete, redirect to complete-profile
       if (!isProfileComplete) {
@@ -80,6 +94,9 @@ const AppContent = () => {
   const location = useLocation();
   const isAdminPath = location.pathname.startsWith("/admin");
   const isWaitlistPath = location.pathname === "/waitlist";
+  const isCorporateDashboardPath =
+    location.pathname === "/corporate" ||
+    location.pathname.startsWith("/corporate/");
 
   const [isQuizEnabled, setIsQuizEnabled] = useState(true);
 
@@ -110,6 +127,26 @@ const AppContent = () => {
     );
   }
 
+  // Corporate Member Dashboard renders inside its own persistent Top Header + Left Sidebar shell
+  if (isCorporateDashboardPath) {
+    return (
+      <ConfigContext.Provider value={{ isQuizEnabled, setIsQuizEnabled }}>
+        <Routes>
+          <Route path="/corporate" element={<CorporateLayout />}>
+            <Route index element={<Navigate to="/corporate/dashboard" replace />} />
+            <Route path="dashboard" element={<CorporateHome />} />
+            <Route path="membership" element={<MyMembership />} />
+            <Route path="organisation" element={<MyOrganisation />} />
+            <Route path="pillars/:pillarSlug" element={<PillarDetail />} />
+            <Route path="activity" element={<MyActivity />} />
+            <Route path="opportunities" element={<ExploreOpportunities />} />
+            <Route path="*" element={<Navigate to="/corporate/dashboard" replace />} />
+          </Route>
+        </Routes>
+      </ConfigContext.Provider>
+    );
+  }
+
   return (
     <ConfigContext.Provider value={{ isQuizEnabled, setIsQuizEnabled }}>
       <div className="min-h-screen bg-white">
@@ -126,6 +163,7 @@ const AppContent = () => {
               <Route path="/partners" element={<Partners />} />
               <Route path="/contact" element={<Contact />} />
               <Route path="/membership" element={<Membership />} />
+              <Route path="/corporate-membership" element={<CorporateMembership />} />
               <Route path="/privacy-policy" element={<PrivacyPolicy />} />
               <Route path="/login" element={<Login />} />
               <Route path="/complete-profile" element={<CompleteProfile />} />

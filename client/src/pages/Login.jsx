@@ -11,6 +11,7 @@ import {
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { API_URL } from "../config.js";
 import SEOHead from "../components/SEOHead.jsx";
+import { getDefaultAuthDestination } from "../utils/authRedirect.js";
 
 const Login = () => {
   const [role, setRole] = useState("member");
@@ -35,13 +36,7 @@ const Login = () => {
     if (storedUser && storedToken) {
       try {
         const parsedUser = JSON.parse(storedUser);
-        if (!parsedUser.isProfileComplete) {
-          navigate("/complete-profile", { replace: true });
-        } else {
-          navigate(parsedUser.role === "admin" ? "/admin" : "/profile", {
-            replace: true,
-          });
-        }
+        navigate(getDefaultAuthDestination(parsedUser), { replace: true });
       } catch (e) { }
     }
   }, [navigate]);

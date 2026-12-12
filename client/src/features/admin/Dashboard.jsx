@@ -66,6 +66,7 @@ import { ImageKitUpload } from "../../components/ImageKitUpload.jsx";
 import { ConfirmationModal } from "../../components/ConfirmationModal.jsx";
 import RichTextEditor from "../../components/RichTextEditor.jsx";
 import SEOHead from "../../components/SEOHead.jsx";
+import CorporateAdminPanel from "./CorporateAdminPanel.jsx";
 
 const CHART_COLORS = ['#0A66C2', '#3b82f6', '#1E293B', '#64748b', '#94a3b8', '#CBD5E1', '#F1F5F9'];
 
@@ -230,7 +231,7 @@ export const AdminDashboard = () => {
     const [activeTab, setActiveTab] = useState(() => {
         const params = new URLSearchParams(window.location.search);
         const tab = params.get("tab");
-        const validTabs = ["Overview", "Members", "Secondary Admins", "Mentors", "Sponsors", "Committee", "Events", "Quiz", "Articles", "WhatsApp", "Mass Mail", "Settings"];
+        const validTabs = ["Overview", "Members", "Corporate Membership", "Secondary Admins", "Mentors", "Sponsors", "Committee", "Events", "Quiz", "Articles", "WhatsApp", "Mass Mail", "Settings"];
         return (tab && validTabs.includes(tab)) ? tab : "Overview";
     });
     const [eventSubTab, setEventSubTab] = useState("Upcoming Events");
@@ -352,6 +353,7 @@ export const AdminDashboard = () => {
     const sidebarItems = [
         { icon: LayoutDashboard, label: "Overview" },
         { icon: Users, label: "Members" },
+        { icon: Building2, label: "Corporate Membership" },
         ...(user?.isMainAdmin ? [{ icon: UserPlus, label: "Secondary Admins" }] : []),
         { icon: Users, label: "Mentors" },
         { icon: Gem, label: "Sponsors" },
@@ -2933,6 +2935,10 @@ export const AdminDashboard = () => {
                                     </div>
                                 )}
                             </div>
+                        )}
+
+                        {activeTab === "Corporate Membership" && (
+                            <CorporateAdminPanel addToast={addToast} />
                         )}
 
                     </div>

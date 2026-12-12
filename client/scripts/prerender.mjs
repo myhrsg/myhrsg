@@ -15,6 +15,7 @@ const BASE_URL = "https://myhrsg.org";
 const PUBLIC_ROUTES = [
   { path: "/", changefreq: "weekly", priority: "1.0" },
   { path: "/membership", changefreq: "monthly", priority: "0.9" },
+  { path: "/corporate-membership", changefreq: "monthly", priority: "0.9" },
   { path: "/about", changefreq: "monthly", priority: "0.8" },
   { path: "/events", changefreq: "weekly", priority: "0.8" },
   { path: "/hr-certifications", changefreq: "monthly", priority: "0.8" },

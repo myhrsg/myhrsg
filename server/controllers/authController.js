@@ -1,6 +1,36 @@
 import { User } from "../models/User.js";
+import { OrganisationMember } from "../models/OrganisationMember.js";
+import "../models/Organisation.js";
 import { transporter, EMAIL_FROM } from "../config/email.js";
 import jwt from "jsonwebtoken";
+
+// Helper to safely fetch active corporate memberships for a user without disrupting individual auth
+const getActiveCorporateMemberships = async (userId) => {
+  try {
+    const records = await OrganisationMember.find({
+      userId,
+      status: "active",
+    }).populate("organisationId");
+
+    return records
+      .filter((m) => !!m.organisationId)
+      .map((m) => ({
+        id: m._id.toString(),
+        role: m.role,
+        status: m.status,
+        organisation: {
+          id: m.organisationId._id.toString(),
+          name: m.organisationId.name,
+          tier: m.organisationId.tier,
+          membershipStatus: m.organisationId.membershipStatus,
+          profileStatus: m.organisationId.profileStatus,
+        },
+      }));
+  } catch (err) {
+    console.error("Corporate membership lookup error:", err.message);
+    return [];
+  }
+};
 
 // Helper to generate 6-digit OTP
 const generateOTP = () => Math.floor(100000 + Math.random() * 900000).toString();
@@ -72,15 +102,17 @@ export const linkedinCallback = async (req, res) => {
     const profile = req.linkedinProfile;
     const intendedRole = profile.intendedRole || "member";
 
+    const normalizedEmail = String(profile.email || "").trim().toLowerCase();
+
     // Find or create the user
     let user = await User.findOne({
-      $or: [{ linkedinId: profile.id }, { email: profile.email }],
+      $or: [{ linkedinId: profile.id }, { email: normalizedEmail }],
     });
 
     if (!user) {
       user = new User({
         name: profile.name,
-        email: profile.email,
+        email: normalizedEmail,
         linkedinId: profile.id,
         profileImage: profile.photo,
         status: "pending",
@@ -88,7 +120,7 @@ export const linkedinCallback = async (req, res) => {
         role: intendedRole,
       });
 
-      if (MAIN_ADMIN_EMAILS.includes(profile.email.toLowerCase())) {
+      if (MAIN_ADMIN_EMAILS.includes(normalizedEmail)) {
         user.isMainAdmin = true;
         user.status = "accepted";
         user.role = "admin";
@@ -168,15 +200,17 @@ export const googleCallback = async (req, res) => {
     const profile = req.googleProfile;
     const intendedRole = profile.intendedRole || "member";
 
+    const normalizedGoogleEmail = String(profile.email || "").trim().toLowerCase();
+
     // Find or create the user
     let user = await User.findOne({
-      $or: [{ googleId: profile.id }, { email: profile.email }],
+      $or: [{ googleId: profile.id }, { email: normalizedGoogleEmail }],
     });
 
     if (!user) {
       user = new User({
         name: profile.name,
-        email: profile.email,
+        email: normalizedGoogleEmail,
         googleId: profile.id,
         profileImage: profile.photo,
         status: "pending",
@@ -184,7 +218,7 @@ export const googleCallback = async (req, res) => {
         role: intendedRole,
       });
 
-      if (MAIN_ADMIN_EMAILS.includes(profile.email.toLowerCase())) {
+      if (MAIN_ADMIN_EMAILS.includes(normalizedGoogleEmail)) {
         user.isMainAdmin = true;
         user.status = "accepted";
         user.role = "admin";
@@ -286,6 +320,16 @@ export const verifyOTP = async (req, res) => {
 
     await user.save();
 
+    // Activate any pending corporate invitations for this verified user (never reactivate deactivated ones)
+    try {
+      await OrganisationMember.updateMany(
+        { userId: user._id, status: "invited" },
+        { $set: { status: "active", activatedAt: new Date() } }
+      );
+    } catch (inviteErr) {
+      console.error("Corporate invite activation error:", inviteErr.message);
+    }
+
     // Issue final 1-day session token
     const finalToken = jwt.sign(
       { id: user._id, role: user.role, isMainAdmin: user.isMainAdmin || false },
@@ -301,6 +345,8 @@ export const verifyOTP = async (req, res) => {
       user.company &&
       user.linkedin
     );
+
+    const corporateMemberships = await getActiveCorporateMemberships(user._id);
 
     res.json({
       token: finalToken,
@@ -323,6 +369,7 @@ export const verifyOTP = async (req, res) => {
         position: user.position,
         createdAt: user.createdAt,
         linkedin: user.linkedin,
+        corporateMemberships,
       },
     });
   } catch (error) {
@@ -374,20 +421,21 @@ export const manualAuth = async (req, res) => {
       return res.status(400).json({ error: "Email is required." });
     }
 
+    const normalizedEmail = String(email).trim().toLowerCase();
     const intendedRole = role || "member";
-    let user = await User.findOne({ email });
+    let user = await User.findOne({ email: normalizedEmail });
 
     if (!user) {
       user = new User({
-        name: req.body.name || email.split("@")[0],
-        email,
+        name: req.body.name || normalizedEmail.split("@")[0],
+        email: normalizedEmail,
         linkedin: req.body.linkedin || "",
         status: "pending",
         isEmailVerified: false,
         role: intendedRole,
       });
 
-      if (MAIN_ADMIN_EMAILS.includes(email.toLowerCase())) {
+      if (MAIN_ADMIN_EMAILS.includes(normalizedEmail)) {
         user.isMainAdmin = true;
         user.status = "accepted";
         user.role = "admin";
@@ -404,7 +452,7 @@ export const manualAuth = async (req, res) => {
       }).catch(err => console.error("Admin alert error:", err));
 
     } else {
-      const isMainAdmin = MAIN_ADMIN_EMAILS.includes(email.toLowerCase());
+      const isMainAdmin = MAIN_ADMIN_EMAILS.includes(normalizedEmail);
       // User exists, Check for role consistency
       if (user.role !== intendedRole && !isMainAdmin) {
         throw new Error(`You are registered as ${user.role === 'admin' ? 'an admin' : 'a member'}. Please select "${user.role === 'admin' ? 'Admin' : 'Member'}" on the login page to sign in correctly.`);
@@ -547,6 +595,8 @@ export const getMe = async (req, res) => {
       }
     }
 
+    const corporateMemberships = await getActiveCorporateMemberships(user._id);
+
     res.json({
       user: {
         id: user._id,
@@ -566,7 +616,8 @@ export const getMe = async (req, res) => {
         company: user.company,
         position: user.position,
         createdAt: user.createdAt,
-        linkedin: user.linkedin
+        linkedin: user.linkedin,
+        corporateMemberships,
       },
     });
   } catch (error) {

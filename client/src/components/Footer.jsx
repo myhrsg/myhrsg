@@ -45,6 +45,14 @@ export const Footer = () => (
             </li>
             <li>
               <Link
+                to="/corporate-membership"
+                className="hover:text-[#0A66C2] transition-colors"
+              >
+                Corporate Membership
+              </Link>
+            </li>
+            <li>
+              <Link
                 to="/events"
                 className="hover:text-[#0A66C2] transition-colors"
               >

@@ -1,9 +1,14 @@
 import { useState, useEffect } from "react";
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
 import { motion } from "motion/react";
-import { ShieldCheck, ArrowRight, RefreshCcw } from "lucide-react";
+import { ShieldCheck, ArrowRight, RefreshCcw, Building2, User } from "lucide-react";
 import { API_URL } from "../config.js";
 import SEOHead from "../components/SEOHead.jsx";
+import {
+  hasCorporateMembership,
+  hasIndividualAccess,
+  getIndividualDestination,
+} from "../utils/authRedirect.js";
 
 export const VerifyOTP = () => {
   const [searchParams] = useSearchParams();
@@ -11,6 +16,7 @@ export const VerifyOTP = () => {
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
+  const [verifiedUser, setVerifiedUser] = useState(null);
   const token = searchParams.get("token");
 
   useEffect(() => {
@@ -45,14 +51,25 @@ export const VerifyOTP = () => {
 
       if (res.ok) {
         localStorage.setItem("token", data.token);
-        localStorage.setItem("user", JSON.stringify(data.user)); // includes profileImage & role
+        localStorage.setItem("user", JSON.stringify(data.user)); // includes profileImage, role & corporateMemberships
 
-        if (!data.user.isProfileComplete) {
-          navigate("/complete-profile");
-        } else if (data.user.status === "pending") {
-          navigate("/waitlist");
+        const hasCorp = hasCorporateMembership(data.user);
+        const hasInd = hasIndividualAccess(data.user);
+
+        if (hasCorp && !hasInd) {
+          navigate("/corporate/dashboard");
+        } else if (hasCorp && hasInd) {
+          setVerifiedUser(data.user);
+          setStatus("switcher");
         } else {
-          navigate(data.user.role === "admin" ? "/admin" : "/profile");
+          // Exact existing individual / admin flow
+          if (!data.user.isProfileComplete) {
+            navigate("/complete-profile");
+          } else if (data.user.status === "pending") {
+            navigate("/waitlist");
+          } else {
+            navigate(data.user.role === "admin" ? "/admin" : "/profile");
+          }
         }
       } else {
         setError(data.error);
@@ -79,6 +96,90 @@ export const VerifyOTP = () => {
       alert("Failed to resend code.");
     }
   };
+
+  if (status === "switcher" && verifiedUser) {
+    const corpOrgName =
+      verifiedUser.corporateMemberships?.[0]?.organisation?.name ||
+      "Corporate Organisation";
+    return (
+      <div className="pt-32 pb-20 min-h-screen flex items-center justify-center bg-slate-50 px-4">
+        <SEOHead
+          title="Choose Your Workspace – myHRSG Account Switcher"
+          description="Select whether to enter your myHRSG Individual View or Corporate Dashboard."
+          path="/verify-otp"
+          noindex
+        />
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="max-w-lg w-full bg-white p-8 sm:p-10 rounded-[2.5rem] shadow-2xl border border-slate-100"
+        >
+          <div className="text-center mb-8">
+            <div className="w-14 h-14 bg-primary/10 text-primary rounded-2xl flex items-center justify-center mx-auto mb-4">
+              <ShieldCheck size={28} />
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mb-2">
+              Choose Workspace
+            </h1>
+            <p className="text-sm text-slate-500 font-medium">
+              Your account has access to both an Individual membership and{" "}
+              <span className="font-bold text-slate-800">{corpOrgName}</span>.
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            <button
+              type="button"
+              onClick={() => navigate("/corporate/dashboard")}
+              className="w-full p-5 rounded-2xl border-2 border-primary/20 bg-primary/5 hover:bg-primary/10 transition-all text-left flex items-center justify-between gap-4 group cursor-pointer"
+            >
+              <div className="flex items-center gap-4">
+                <div className="w-11 h-11 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
+                  <Building2 size={20} />
+                </div>
+                <div>
+                  <p className="font-black text-slate-900 text-sm">
+                    Corporate Dashboard
+                  </p>
+                  <p className="text-xs text-slate-500 font-medium">
+                    Manage {corpOrgName}
+                  </p>
+                </div>
+              </div>
+              <ArrowRight
+                size={18}
+                className="text-primary group-hover:translate-x-1 transition-transform"
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate(getIndividualDestination(verifiedUser))}
+              className="w-full p-5 rounded-2xl border-2 border-slate-100 bg-white hover:border-slate-300 transition-all text-left flex items-center justify-between gap-4 group cursor-pointer"
+            >
+              <div className="flex items-center gap-4">
+                <div className="w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+                  <User size={20} />
+                </div>
+                <div>
+                  <p className="font-black text-slate-900 text-sm">
+                    Individual View
+                  </p>
+                  <p className="text-xs text-slate-500 font-medium">
+                    Continue to your personal member portal
+                  </p>
+                </div>
+              </div>
+              <ArrowRight
+                size={18}
+                className="text-slate-600 group-hover:translate-x-1 transition-transform"
+              />
+            </button>
+          </div>
+        </motion.div>
+      </div>
+    );
+  }
 
   if (status === "waitlist") {
     return (

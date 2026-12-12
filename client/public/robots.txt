@@ -8,5 +8,6 @@ Disallow: /complete-profile
 Disallow: /verify-otp
 Disallow: /waitlist
 Disallow: /profile
+Disallow: /corporate/
 
 Sitemap: https://myhrsg.org/sitemap.xml

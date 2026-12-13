@@ -41,8 +41,19 @@ import MyMembership from "./pages/corporate/MyMembership.jsx";
 import MyOrganisation from "./pages/corporate/MyOrganisation.jsx";
 import MyActivity from "./pages/corporate/MyActivity.jsx";
 import ExploreOpportunities from "./pages/corporate/ExploreOpportunities.jsx";
+import TrainerMembership from "./pages/TrainerMembership.jsx";
+import ExploreTrainers from "./pages/ExploreTrainers.jsx";
+import HireATrainer from "./pages/HireATrainer.jsx";
+import TrainerOnboarding from "./pages/trainer/TrainerOnboarding.jsx";
+import TrainerLayout from "./pages/trainer/TrainerLayout.jsx";
+import TrainerDashboard from "./pages/trainer/TrainerDashboard.jsx";
+import TrainerProfileEditor from "./pages/trainer/TrainerProfileEditor.jsx";
+import TrainerSpeaking from "./pages/trainer/TrainerSpeaking.jsx";
+import TrainerKnowledgeHub from "./pages/trainer/TrainerKnowledgeHub.jsx";
+import TrainerNetwork from "./pages/trainer/TrainerNetwork.jsx";
+import TrainerOpportunities from "./pages/trainer/TrainerOpportunities.jsx";
 import SEOHead from "./components/SEOHead.jsx";
-import { hasCorporateMembership, hasIndividualAccess } from "./utils/authRedirect.js";
+import { hasCorporateMembership, hasIndividualAccess, hasTrainerProfile } from "./utils/authRedirect.js";
 
 // --- Waitlist Gate: redirects pending members away from protected routes ---
 // --- Also forces incomplete profiles to /complete-profile ---
@@ -60,12 +71,27 @@ const WaitlistGate = ({ children }) => {
       const isProfileComplete = user.isProfileComplete;
 
       // Pages that should never be redirected away from
-      const exemptPaths = ["/login", "/verify-otp", "/complete-profile", "/waitlist", "/privacy-policy", "/corporate-membership", "/corporate/dashboard"];
+      const exemptPaths = [
+        "/login",
+        "/verify-otp",
+        "/complete-profile",
+        "/waitlist",
+        "/privacy-policy",
+        "/corporate-membership",
+        "/corporate/dashboard",
+        "/trainer-membership",
+        "/trainers",
+        "/hire-a-trainer",
+        "/trainer/",
+      ];
       const isExempt = exemptPaths.some(p => location.pathname.startsWith(p));
       if (isExempt) return;
 
-      // Corporate-only accounts (no individual profile required) should not be forced into individual onboarding
-      if (hasCorporateMembership(user) && !hasIndividualAccess(user)) {
+      // Corporate-only or Trainer-only accounts should not be forced into individual onboarding
+      if (
+        (hasCorporateMembership(user) || hasTrainerProfile(user)) &&
+        !hasIndividualAccess(user)
+      ) {
         return;
       }
 
@@ -97,6 +123,10 @@ const AppContent = () => {
   const isCorporateDashboardPath =
     location.pathname === "/corporate" ||
     location.pathname.startsWith("/corporate/");
+  const isTrainerDashboardPath =
+    location.pathname === "/trainer" ||
+    (location.pathname.startsWith("/trainer/") &&
+      !location.pathname.startsWith("/trainer/onboarding"));
 
   const [isQuizEnabled, setIsQuizEnabled] = useState(true);
 
@@ -147,6 +177,30 @@ const AppContent = () => {
     );
   }
 
+  // Trainer Dashboard renders inside its own persistent Top Header + Left Sidebar shell
+  if (isTrainerDashboardPath) {
+    return (
+      <ConfigContext.Provider value={{ isQuizEnabled, setIsQuizEnabled }}>
+        <Routes>
+          <Route path="/trainer" element={<TrainerLayout />}>
+            <Route index element={<Navigate to="/trainer/dashboard" replace />} />
+            <Route path="dashboard" element={<TrainerDashboard />} />
+            <Route path="application-status" element={<TrainerDashboard />} />
+            <Route path="profile" element={<TrainerProfileEditor />} />
+            <Route path="speaking" element={<TrainerSpeaking />} />
+            <Route path="knowledge-hub" element={<TrainerKnowledgeHub />} />
+            <Route path="network" element={<TrainerNetwork />} />
+            <Route
+              path="opportunities"
+              element={<TrainerOpportunities />}
+            />
+            <Route path="*" element={<Navigate to="/trainer/dashboard" replace />} />
+          </Route>
+        </Routes>
+      </ConfigContext.Provider>
+    );
+  }
+
   return (
     <ConfigContext.Provider value={{ isQuizEnabled, setIsQuizEnabled }}>
       <div className="min-h-screen bg-white">
@@ -164,6 +218,10 @@ const AppContent = () => {
               <Route path="/contact" element={<Contact />} />
               <Route path="/membership" element={<Membership />} />
               <Route path="/corporate-membership" element={<CorporateMembership />} />
+              <Route path="/trainer-membership" element={<TrainerMembership />} />
+              <Route path="/trainers" element={<ExploreTrainers />} />
+              <Route path="/hire-a-trainer" element={<HireATrainer />} />
+              <Route path="/trainer/onboarding" element={<TrainerOnboarding />} />
               <Route path="/privacy-policy" element={<PrivacyPolicy />} />
               <Route path="/login" element={<Login />} />
               <Route path="/complete-profile" element={<CompleteProfile />} />

@@ -28,6 +28,7 @@ import {
   getDefaultAuthDestination,
   hasCorporateMembership,
   hasIndividualAccess,
+  hasTrainerProfile,
 } from "../utils/authRedirect.js";
 
 export const Navbar = () => {
@@ -66,11 +67,23 @@ export const Navbar = () => {
           setUser(data.user);
 
           // Force redirect if profile is incomplete and user is not already on completion/login/otp/waitlist/profile pages
-          const exemptPaths = ["/complete-profile", "/login", "/verify-otp", "/waitlist", "/profile", "/corporate/dashboard", "/corporate-membership"];
+          const exemptPaths = [
+            "/complete-profile",
+            "/login",
+            "/verify-otp",
+            "/waitlist",
+            "/profile",
+            "/corporate/dashboard",
+            "/corporate-membership",
+            "/trainer-membership",
+            "/trainers",
+            "/trainer/",
+          ];
           const isExempt = exemptPaths.some(p => location.pathname.startsWith(p));
           const isCorporateOnly = hasCorporateMembership(data.user) && !hasIndividualAccess(data.user);
+          const isTrainerOnly = hasTrainerProfile(data.user) && !hasIndividualAccess(data.user) && !hasCorporateMembership(data.user);
 
-          if (!data.user.isProfileComplete && !isExempt && !isCorporateOnly) {
+          if (!data.user.isProfileComplete && !isExempt && !isCorporateOnly && !isTrainerOnly) {
             navigate("/complete-profile", { replace: true });
           }
         }
@@ -132,6 +145,7 @@ export const Navbar = () => {
       dropdown: [
         { name: "Individual Membership", path: "/membership", icon: User },
         { name: "Corporate Membership", path: "/corporate-membership", icon: Building2 },
+        { name: "Trainer Membership", path: "/trainer-membership", icon: GraduationCap },
       ]
     },
     { name: "Partners & Sponsors", path: "/partners" },

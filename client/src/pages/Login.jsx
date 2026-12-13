@@ -7,14 +7,30 @@ import {
   Mail,
   ArrowRight,
   Loader2,
+  GraduationCap,
 } from "lucide-react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { API_URL } from "../config.js";
 import SEOHead from "../components/SEOHead.jsx";
-import { getDefaultAuthDestination } from "../utils/authRedirect.js";
+import {
+  getDefaultAuthDestination,
+  getTrainerDestination,
+} from "../utils/authRedirect.js";
+
+const ROLE_OPTIONS = [
+  { id: "member", label: "Member", icon: User },
+  { id: "trainer", label: "Trainer", icon: GraduationCap },
+  { id: "admin", label: "Admin", icon: ShieldCheck },
+];
 
 const Login = () => {
-  const [role, setRole] = useState("member");
+  const [searchParams] = useSearchParams();
+  const initialRoleParam = searchParams.get("role");
+  const [role, setRole] = useState(
+    ["member", "trainer", "admin"].includes(initialRoleParam)
+      ? initialRoleParam
+      : "member"
+  );
   const [authMode, setAuthMode] = useState("social"); // "social" or "manual"
   const [isLoading, setIsLoading] = useState(false);
   const [formError, setFormError] = useState("");
@@ -26,9 +42,15 @@ const Login = () => {
   });
   const [linkedinError, setLinkedinError] = useState("");
 
-  const [searchParams] = useSearchParams();
   const errorParam = searchParams.get("error");
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const paramRole = searchParams.get("role");
+    if (["member", "trainer", "admin"].includes(paramRole)) {
+      setRole(paramRole);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     const storedUser = localStorage.getItem("user");
@@ -36,10 +58,14 @@ const Login = () => {
     if (storedUser && storedToken) {
       try {
         const parsedUser = JSON.parse(storedUser);
-        navigate(getDefaultAuthDestination(parsedUser), { replace: true });
+        if (searchParams.get("role") === "trainer") {
+          navigate(getTrainerDestination(parsedUser), { replace: true });
+        } else {
+          navigate(getDefaultAuthDestination(parsedUser), { replace: true });
+        }
       } catch (e) { }
     }
-  }, [navigate]);
+  }, [navigate, searchParams]);
 
   const handleLinkedInLogin = () => {
     window.location.href = `${API_URL}/auth/linkedin?role=${role}`;
@@ -64,7 +90,11 @@ const Login = () => {
       const response = await fetch(`${API_URL}/auth/manual`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...formData, role }),
+        body: JSON.stringify({
+          ...formData,
+          role: role === "admin" ? "admin" : "member",
+          loginIntent: role,
+        }),
       });
       const data = await response.json();
 
@@ -103,28 +133,23 @@ const Login = () => {
             Select your role and sign in
           </p>
 
-          {/* Role Toggle */}
-          <div className="flex p-1.5 bg-slate-100 rounded-2xl mb-6">
-            <button
-              onClick={() => setRole("member")}
-              className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold transition-all ${role === "member"
-                  ? "bg-white text-[#0A66C2] shadow-sm"
-                  : "text-slate-500 hover:text-slate-700"
+          {/* 3-Option Role Selector */}
+          <div className="grid grid-cols-3 p-1.5 bg-slate-100 rounded-2xl mb-6 gap-1">
+            {ROLE_OPTIONS.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setRole(id)}
+                className={`flex items-center justify-center gap-1.5 py-3 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                  role === id
+                    ? "bg-white text-[#0A66C2] shadow-sm"
+                    : "text-slate-500 hover:text-slate-700"
                 }`}
-            >
-              <User size={16} />
-              Member
-            </button>
-            <button
-              onClick={() => setRole("admin")}
-              className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold transition-all ${role === "admin"
-                  ? "bg-white text-[#0A66C2] shadow-sm"
-                  : "text-slate-500 hover:text-slate-700"
-                }`}
-            >
-              <ShieldCheck size={15} />
-              Admin
-            </button>
+              >
+                <Icon size={15} />
+                <span>{label}</span>
+              </button>
+            ))}
           </div>
 
           {/* Context hint — changes with role */}
@@ -138,7 +163,9 @@ const Login = () => {
             >
               {role === "admin"
                 ? "Admins get access to the management dashboard to approve members."
-                : "Members get access to events, knowledge hub & the HR community."}
+                : role === "trainer"
+                ? "Sign in or apply to join the myHRSG Corporate Trainers Network. Requires LinkedIn profile, city, pincode & profile photo."
+                : "Individual HR professionals & Corporate Member accounts."}
             </motion.p>
           </AnimatePresence>
 
@@ -164,7 +191,13 @@ const Login = () => {
                 >
                   <Linkedin size={20} className="shrink-0" />
                   <span>
-                    Continue as {role === "admin" ? "Admin" : "Member"} with LinkedIn
+                    Continue as{" "}
+                    {role === "admin"
+                      ? "Admin"
+                      : role === "trainer"
+                      ? "Trainer"
+                      : "Member"}{" "}
+                    with LinkedIn
                   </span>
                 </button>
 
@@ -191,7 +224,13 @@ const Login = () => {
                     />
                   </svg>
                   <span>
-                    Continue as {role === "admin" ? "Admin" : "Member"} with Google
+                    Continue as{" "}
+                    {role === "admin"
+                      ? "Admin"
+                      : role === "trainer"
+                      ? "Trainer"
+                      : "Member"}{" "}
+                    with Google
                   </span>
                 </button>
 

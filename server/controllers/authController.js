@@ -1,8 +1,31 @@
 import { User } from "../models/User.js";
 import { OrganisationMember } from "../models/OrganisationMember.js";
+import { TrainerProfile } from "../models/TrainerProfile.js";
 import "../models/Organisation.js";
 import { transporter, EMAIL_FROM } from "../config/email.js";
 import jwt from "jsonwebtoken";
+
+// Helper to safely fetch trainer profile summary without disrupting individual auth
+const getTrainerProfileSummary = async (userId) => {
+  try {
+    const profile = await TrainerProfile.findOne({ userId }).select(
+      "name city approvalStatus recognitionBadges isFeaturedOfMonth membershipStatus"
+    );
+    if (!profile) return null;
+    return {
+      id: profile._id.toString(),
+      name: profile.name,
+      city: profile.city,
+      approvalStatus: profile.approvalStatus,
+      recognitionBadges: profile.recognitionBadges || [],
+      isFeaturedOfMonth: Boolean(profile.isFeaturedOfMonth),
+      membershipStatus: profile.membershipStatus || "active",
+    };
+  } catch (err) {
+    console.error("Trainer profile summary lookup error:", err.message);
+    return null;
+  }
+};
 
 // Helper to safely fetch active corporate memberships for a user without disrupting individual auth
 const getActiveCorporateMemberships = async (userId) => {
@@ -100,7 +123,10 @@ const getOtpTemplate = (name, otp) => `
 export const linkedinCallback = async (req, res) => {
   try {
     const profile = req.linkedinProfile;
-    const intendedRole = profile.intendedRole || "member";
+    const loginIntent =
+      profile.loginIntent ||
+      (profile.intendedRole === "admin" ? "admin" : "member");
+    const intendedRole = loginIntent === "admin" ? "admin" : "member";
 
     const normalizedEmail = String(profile.email || "").trim().toLowerCase();
 
@@ -178,7 +204,7 @@ export const linkedinCallback = async (req, res) => {
 
     // Short-lived temp token → redirects to /verify-otp
     const tempToken = jwt.sign(
-      { id: user._id, type: "verification" },
+      { id: user._id, type: "verification", loginIntent },
       process.env.JWT_SECRET,
       { expiresIn: "15m" }
     );
@@ -198,7 +224,10 @@ export const linkedinCallback = async (req, res) => {
 export const googleCallback = async (req, res) => {
   try {
     const profile = req.googleProfile;
-    const intendedRole = profile.intendedRole || "member";
+    const loginIntent =
+      profile.loginIntent ||
+      (profile.intendedRole === "admin" ? "admin" : "member");
+    const intendedRole = loginIntent === "admin" ? "admin" : "member";
 
     const normalizedGoogleEmail = String(profile.email || "").trim().toLowerCase();
 
@@ -277,7 +306,7 @@ export const googleCallback = async (req, res) => {
 
     // Short-lived temp token → redirects to /verify-otp
     const tempToken = jwt.sign(
-      { id: user._id, type: "verification" },
+      { id: user._id, type: "verification", loginIntent },
       process.env.JWT_SECRET,
       { expiresIn: "15m" }
     );
@@ -346,10 +375,15 @@ export const verifyOTP = async (req, res) => {
       user.linkedin
     );
 
-    const corporateMemberships = await getActiveCorporateMemberships(user._id);
+    const [corporateMemberships, trainerProfile] = await Promise.all([
+      getActiveCorporateMemberships(user._id),
+      getTrainerProfileSummary(user._id),
+    ]);
+    const loginIntent = decoded.loginIntent || "member";
 
     res.json({
       token: finalToken,
+      loginIntent,
       user: {
         id: user._id,
         name: user.name,
@@ -370,6 +404,7 @@ export const verifyOTP = async (req, res) => {
         createdAt: user.createdAt,
         linkedin: user.linkedin,
         corporateMemberships,
+        trainerProfile,
       },
     });
   } catch (error) {
@@ -415,14 +450,17 @@ export const resendOTP = async (req, res) => {
 // ─────────────────────────────────────────────────────────────────────────────
 export const manualAuth = async (req, res) => {
   try {
-    const { email, role } = req.body;
+    const { email, role, loginIntent: rawIntent } = req.body;
 
     if (!email) {
       return res.status(400).json({ error: "Email is required." });
     }
 
     const normalizedEmail = String(email).trim().toLowerCase();
-    const intendedRole = role || "member";
+    const loginIntent = ["admin", "trainer"].includes(rawIntent || role)
+      ? rawIntent || role
+      : "member";
+    const intendedRole = loginIntent === "admin" ? "admin" : "member";
     let user = await User.findOne({ email: normalizedEmail });
 
     if (!user) {
@@ -498,7 +536,7 @@ export const manualAuth = async (req, res) => {
 
     // Generate temp verification token
     const tempToken = jwt.sign(
-      { id: user._id, type: "verification" },
+      { id: user._id, type: "verification", loginIntent },
       process.env.JWT_SECRET,
       { expiresIn: "15m" }
     );
@@ -595,7 +633,10 @@ export const getMe = async (req, res) => {
       }
     }
 
-    const corporateMemberships = await getActiveCorporateMemberships(user._id);
+    const [corporateMemberships, trainerProfile] = await Promise.all([
+      getActiveCorporateMemberships(user._id),
+      getTrainerProfileSummary(user._id),
+    ]);
 
     res.json({
       user: {
@@ -618,6 +659,7 @@ export const getMe = async (req, res) => {
         createdAt: user.createdAt,
         linkedin: user.linkedin,
         corporateMemberships,
+        trainerProfile,
       },
     });
   } catch (error) {

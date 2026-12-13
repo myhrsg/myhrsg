@@ -6,9 +6,11 @@ const router = Router();
 
 // ── Step 1: Redirect user to LinkedIn authorization page ──────────────────
 router.get("/linkedin", (req, res) => {
-  const csrf  = Math.random().toString(36).substring(7);
-  const role  = req.query.role === "admin" ? "admin" : "member";
-  const state = Buffer.from(JSON.stringify({ csrf, role })).toString("base64");
+  const csrf = Math.random().toString(36).substring(7);
+  const rawRole = req.query.role;
+  const loginIntent = ["admin", "trainer"].includes(rawRole) ? rawRole : "member";
+  const role = loginIntent === "admin" ? "admin" : "member";
+  const state = Buffer.from(JSON.stringify({ csrf, role, loginIntent })).toString("base64");
 
   const params = new URLSearchParams({
     response_type: "code",
@@ -32,11 +34,17 @@ router.get("/linkedin/callback", async (req, res) => {
       throw new Error("No authorization code returned from LinkedIn.");
     }
 
-    // Decode state to get intended role
+    // Decode state to get intended role & loginIntent
     let intendedRole = "member";
+    let loginIntent = "member";
     try {
       const decoded = JSON.parse(Buffer.from(state, "base64").toString("utf8"));
-      intendedRole  = decoded.role === "admin" ? "admin" : "member";
+      loginIntent = ["admin", "trainer"].includes(decoded.loginIntent)
+        ? decoded.loginIntent
+        : decoded.role === "admin"
+        ? "admin"
+        : "member";
+      intendedRole = loginIntent === "admin" ? "admin" : "member";
     } catch (_) { /* default to member on malformed state */ }
 
     // Exchange the code for an access token
@@ -78,6 +86,7 @@ router.get("/linkedin/callback", async (req, res) => {
       email: userInfo.email,
       photo: userInfo.picture || null,
       intendedRole, // "member" or "admin"
+      loginIntent, // "member", "trainer", or "admin"
     };
 
     await authController.linkedinCallback(req, res);
@@ -90,9 +99,11 @@ router.get("/linkedin/callback", async (req, res) => {
 
 // ── Step 1: Redirect user to Google authorization page ────────────────────
 router.get("/google", (req, res) => {
-  const csrf  = Math.random().toString(36).substring(7);
-  const role  = req.query.role === "admin" ? "admin" : "member";
-  const state = Buffer.from(JSON.stringify({ csrf, role })).toString("base64");
+  const csrf = Math.random().toString(36).substring(7);
+  const rawRole = req.query.role;
+  const loginIntent = ["admin", "trainer"].includes(rawRole) ? rawRole : "member";
+  const role = loginIntent === "admin" ? "admin" : "member";
+  const state = Buffer.from(JSON.stringify({ csrf, role, loginIntent })).toString("base64");
 
   const params = new URLSearchParams({
     response_type: "code",
@@ -118,11 +129,17 @@ router.get("/google/callback", async (req, res) => {
       throw new Error("No authorization code returned from Google.");
     }
 
-    // Decode state to get intended role
+    // Decode state to get intended role & loginIntent
     let intendedRole = "member";
+    let loginIntent = "member";
     try {
       const decoded = JSON.parse(Buffer.from(state, "base64").toString("utf8"));
-      intendedRole  = decoded.role === "admin" ? "admin" : "member";
+      loginIntent = ["admin", "trainer"].includes(decoded.loginIntent)
+        ? decoded.loginIntent
+        : decoded.role === "admin"
+        ? "admin"
+        : "member";
+      intendedRole = loginIntent === "admin" ? "admin" : "member";
     } catch (_) { /* default to member on malformed state */ }
 
     // Exchange the code for an access token
@@ -162,6 +179,7 @@ router.get("/google/callback", async (req, res) => {
       email: userInfo.email,
       photo: userInfo.picture || null,
       intendedRole,
+      loginIntent,
     };
 
     await authController.googleCallback(req, res);

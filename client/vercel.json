@@ -13,6 +13,10 @@
       "destination": "/corporate-membership.html"
     },
     {
+      "source": "/trainer-membership",
+      "destination": "/trainer-membership.html"
+    },
+    {
       "source": "/about",
       "destination": "/about.html"
     },

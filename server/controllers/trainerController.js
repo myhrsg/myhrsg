@@ -1,0 +1,876 @@
+import jwt from "jsonwebtoken";
+import { TrainerProfile } from "../models/TrainerProfile.js";
+import { TrainerEventApplication } from "../models/TrainerEventApplication.js";
+import { TrainingRequirement } from "../models/TrainingRequirement.js";
+import { TrainerAssignmentApplication } from "../models/TrainerAssignmentApplication.js";
+import { OrganisationMember } from "../models/OrganisationMember.js";
+import { transporter, EMAIL_FROM } from "../config/email.js";
+
+const LINKEDIN_REGEX =
+  /^https?:\/\/(www\.)?linkedin\.com\/(in|company)\/[A-Za-z0-9._~:/?#[\]@!$&'()*+,;=%-]+$/i;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PINCODE_REGEX = /^[1-9][0-9]{5}$|^[A-Za-z0-9\s-]{4,10}$/;
+const IMAGE_URL_REGEX = /^https?:\/\/.+/i;
+
+const VALID_DELIVERY_MODES = ["Online", "Offline", "Hybrid"];
+const VALID_SPEAKING_EVENT_TYPES = [
+  "Webinar",
+  "Masterclass",
+  "Panel Discussion",
+  "HR Conclave Speaker",
+];
+
+const normalizeStringArray = (val) => {
+  if (!val) return [];
+  if (Array.isArray(val)) {
+    return val.map((v) => String(v).trim()).filter(Boolean);
+  }
+  return String(val)
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
+};
+
+const normalizePortfolioModules = (val) => {
+  if (!Array.isArray(val)) return [];
+  return val
+    .map((item) => ({
+      title: String(item?.title || "").trim(),
+      targetAudience: String(item?.targetAudience || "").trim(),
+      duration: String(item?.duration || "").trim(),
+      methodology: String(item?.methodology || "").trim(),
+      keyOutcomes: String(item?.keyOutcomes || "").trim(),
+    }))
+    .filter((item) => Boolean(item.title));
+};
+
+// Strictly strips commercialsNote, email, pincode, and adminReviewNotes on public directory endpoints
+const serializePublicTrainer = (trainer) => ({
+  id: trainer._id.toString(),
+  name: trainer.name,
+  headline: trainer.headline || "",
+  city: trainer.city,
+  linkedinUrl: trainer.linkedinUrl,
+  profilePicture: trainer.profilePicture,
+  designation: trainer.designation,
+  organizationOrIndependent:
+    trainer.organizationOrIndependent || "Independent Trainer",
+  totalExperienceYears: trainer.totalExperienceYears ?? 0,
+  trainingExperienceYears: trainer.trainingExperienceYears ?? 0,
+  specializations: trainer.specializations || [],
+  speakingTopics: trainer.speakingTopics || [],
+  portfolioModules: (trainer.portfolioModules || []).map((m) => ({
+    id: m._id?.toString() || undefined,
+    title: m.title,
+    targetAudience: m.targetAudience || "",
+    duration: m.duration || "",
+    methodology: m.methodology || "",
+    keyOutcomes: m.keyOutcomes || "",
+  })),
+  industryExperience: trainer.industryExperience || [],
+  geographicalCoverage: trainer.geographicalCoverage || "",
+  deliveryModes: trainer.deliveryModes || [],
+  languages: trainer.languages || [],
+  corporateClientsServed: trainer.corporateClientsServed || [],
+  certifications: trainer.certifications || [],
+  bio: trainer.bio || "",
+  portfolioUrl: trainer.portfolioUrl || "",
+  recognitionBadges: trainer.recognitionBadges || [],
+  isFeaturedOfMonth: Boolean(trainer.isFeaturedOfMonth),
+  approvalStatus: trainer.approvalStatus,
+});
+
+const serializeOwnTrainerProfile = (trainer) =>
+  trainer
+    ? {
+        id: trainer._id.toString(),
+        userId: trainer.userId?.toString() || null,
+        name: trainer.name,
+        email: trainer.email,
+        linkedinUrl: trainer.linkedinUrl,
+        city: trainer.city,
+        pincode: trainer.pincode,
+        profilePicture: trainer.profilePicture,
+        headline: trainer.headline || "",
+        designation: trainer.designation,
+        organizationOrIndependent:
+          trainer.organizationOrIndependent || "Independent Trainer",
+        totalExperienceYears: trainer.totalExperienceYears ?? 0,
+        trainingExperienceYears: trainer.trainingExperienceYears ?? 0,
+        specializations: trainer.specializations || [],
+        speakingTopics: trainer.speakingTopics || [],
+        portfolioModules: (trainer.portfolioModules || []).map((m) => ({
+          id: m._id?.toString() || undefined,
+          title: m.title,
+          targetAudience: m.targetAudience || "",
+          duration: m.duration || "",
+          methodology: m.methodology || "",
+          keyOutcomes: m.keyOutcomes || "",
+        })),
+        industryExperience: trainer.industryExperience || [],
+        geographicalCoverage: trainer.geographicalCoverage || "",
+        deliveryModes: trainer.deliveryModes || [],
+        languages: trainer.languages || [],
+        corporateClientsServed: trainer.corporateClientsServed || [],
+        certifications: trainer.certifications || [],
+        bio: trainer.bio || "",
+        portfolioUrl: trainer.portfolioUrl || "",
+        commercialsNote: trainer.commercialsNote || "",
+        approvalStatus: trainer.approvalStatus,
+        adminReviewNotes: trainer.adminReviewNotes || "",
+        recognitionBadges: trainer.recognitionBadges || [],
+        isFeaturedOfMonth: Boolean(trainer.isFeaturedOfMonth),
+        membershipStatus: trainer.membershipStatus || "active",
+        createdAt: trainer.createdAt,
+        updatedAt: trainer.updatedAt,
+      }
+    : null;
+
+const validateMandatoryTrainerFields = (body) => {
+  const name = String(body.name || "").trim();
+  const email = String(body.email || "").trim().toLowerCase();
+  const linkedinUrl = String(body.linkedinUrl || "").trim();
+  const city = String(body.city || "").trim();
+  const pincode = String(body.pincode || "").trim();
+  const profilePicture = String(body.profilePicture || "").trim();
+  const designation = String(body.designation || "").trim();
+
+  if (!name) return { error: "Full Name is required." };
+  if (!email || !EMAIL_REGEX.test(email)) {
+    return { error: "A valid Email ID is required." };
+  }
+  if (!linkedinUrl || !LINKEDIN_REGEX.test(linkedinUrl)) {
+    return {
+      error:
+        "A valid LinkedIn Profile URL is required (e.g. https://www.linkedin.com/in/username).",
+    };
+  }
+  if (!city) return { error: "City is required." };
+  if (!pincode || !PINCODE_REGEX.test(pincode)) {
+    return {
+      error: "A valid 6-digit Indian pincode or postal code is required.",
+    };
+  }
+  if (!profilePicture || !IMAGE_URL_REGEX.test(profilePicture)) {
+    return {
+      error: "A valid Profile Picture upload or URL is required.",
+    };
+  }
+  if (!designation) {
+    return { error: "Current Designation / Trainer Title is required." };
+  }
+
+  const specializations = normalizeStringArray(body.specializations);
+  if (specializations.length === 0) {
+    return { error: "Please select at least one Trainer Specialization." };
+  }
+
+  const totalExp = Number(body.totalExperienceYears ?? 0);
+  const trainingExp = Number(body.trainingExperienceYears ?? 0);
+  if (Number.isNaN(totalExp) || totalExp < 0 || Number.isNaN(trainingExp) || trainingExp < 0) {
+    return { error: "Experience years must be non-negative numbers." };
+  }
+
+  const deliveryModes = normalizeStringArray(body.deliveryModes).filter((m) =>
+    VALID_DELIVERY_MODES.includes(m)
+  );
+
+  return {
+    data: {
+      name,
+      email,
+      linkedinUrl,
+      city,
+      pincode,
+      profilePicture,
+      headline: String(body.headline || "").trim(),
+      designation,
+      organizationOrIndependent:
+        String(body.organizationOrIndependent || "Independent Trainer").trim() ||
+        "Independent Trainer",
+      totalExperienceYears: totalExp,
+      trainingExperienceYears: trainingExp,
+      specializations,
+      speakingTopics: normalizeStringArray(body.speakingTopics),
+      portfolioModules: normalizePortfolioModules(body.portfolioModules),
+      industryExperience: normalizeStringArray(body.industryExperience),
+      geographicalCoverage: String(body.geographicalCoverage || "").trim(),
+      deliveryModes: deliveryModes.length > 0 ? deliveryModes : ["Online"],
+      languages: normalizeStringArray(body.languages),
+      corporateClientsServed: normalizeStringArray(body.corporateClientsServed),
+      certifications: normalizeStringArray(body.certifications),
+      bio: String(body.bio || "").trim(),
+      portfolioUrl: String(body.portfolioUrl || "").trim(),
+      commercialsNote: String(body.commercialsNote || "").trim(),
+    },
+  };
+};
+
+// GET /api/trainers/public
+export const getPublicTrainers = async (req, res) => {
+  try {
+    const { specialization, city, deliveryMode, search } = req.query;
+
+    const filter = {
+      approvalStatus: "approved",
+      membershipStatus: "active",
+    };
+
+    if (specialization && specialization !== "all") {
+      filter.specializations = specialization;
+    }
+    if (deliveryMode && deliveryMode !== "all") {
+      filter.deliveryModes = deliveryMode;
+    }
+    if (city && city !== "all") {
+      filter.city = new RegExp(`^${String(city).trim()}$`, "i");
+    }
+
+    let trainers = await TrainerProfile.find(filter).sort({
+      isFeaturedOfMonth: -1,
+      createdAt: -1,
+    });
+
+    if (search && String(search).trim()) {
+      const q = String(search).trim().toLowerCase();
+      trainers = trainers.filter((t) =>
+        [
+          t.name,
+          t.designation,
+          t.city,
+          t.bio,
+          t.organizationOrIndependent,
+          ...(t.specializations || []),
+          ...(t.industryExperience || []),
+          ...(t.languages || []),
+        ]
+          .filter(Boolean)
+          .some((val) => val.toLowerCase().includes(q))
+      );
+    }
+
+    // Collect distinct cities from approved active trainers for filter dropdown
+    const allApprovedCities = await TrainerProfile.distinct("city", {
+      approvalStatus: "approved",
+      membershipStatus: "active",
+    });
+
+    res.json({
+      trainers: trainers.map(serializePublicTrainer),
+      cities: allApprovedCities.filter(Boolean).sort(),
+    });
+  } catch (error) {
+    console.error("getPublicTrainers error:", error);
+    res.status(500).json({ error: "Failed to load trainers directory." });
+  }
+};
+
+// GET /api/trainers/public/:id
+export const getPublicTrainerById = async (req, res) => {
+  try {
+    const trainer = await TrainerProfile.findOne({
+      _id: req.params.id,
+      approvalStatus: "approved",
+      membershipStatus: "active",
+    });
+
+    if (!trainer) {
+      return res.status(404).json({ error: "Approved trainer profile not found." });
+    }
+
+    res.json({ trainer: serializePublicTrainer(trainer) });
+  } catch (error) {
+    console.error("getPublicTrainerById error:", error);
+    res.status(500).json({ error: "Failed to load trainer profile." });
+  }
+};
+
+// GET /api/trainers/me
+export const getMyTrainerProfile = async (req, res) => {
+  try {
+    const trainer = await TrainerProfile.findOne({ userId: req.user._id });
+    res.json({
+      trainerProfile: serializeOwnTrainerProfile(trainer),
+    });
+  } catch (error) {
+    console.error("getMyTrainerProfile error:", error);
+    res.status(500).json({ error: "Failed to load your trainer profile." });
+  }
+};
+
+// POST /api/trainers/onboarding
+export const submitTrainerOnboarding = async (req, res) => {
+  try {
+    const validation = validateMandatoryTrainerFields(req.body);
+    if (validation.error) {
+      return res.status(400).json({ error: validation.error });
+    }
+
+    const existing = await TrainerProfile.findOne({ userId: req.user._id });
+    let trainer;
+
+    if (existing) {
+      Object.assign(existing, validation.data);
+      // Never auto-approve via user submission; resubmit sets pending if not already approved
+      if (existing.approvalStatus !== "approved") {
+        existing.approvalStatus = "pending";
+      }
+      trainer = await existing.save();
+    } else {
+      trainer = await TrainerProfile.create({
+        userId: req.user._id,
+        ...validation.data,
+        approvalStatus: "pending",
+        membershipStatus: "active",
+      });
+    }
+
+    // Non-blocking admin alert email
+    transporter
+      .sendMail({
+        from: EMAIL_FROM,
+        to: "myhrsg0@gmail.com, hello@myhrsg.org",
+        replyTo: trainer.email,
+        subject: `New Corporate Trainer Application: ${trainer.name} (${trainer.city})`,
+        text: [
+          `New Corporate Trainer Onboarding Submission`,
+          ``,
+          `Name: ${trainer.name}`,
+          `Email: ${trainer.email}`,
+          `Designation: ${trainer.designation}`,
+          `City / Pincode: ${trainer.city} - ${trainer.pincode}`,
+          `LinkedIn: ${trainer.linkedinUrl}`,
+          `Specializations: ${trainer.specializations.join(", ")}`,
+          `Total Experience: ${trainer.totalExperienceYears} yrs (Training: ${trainer.trainingExperienceYears} yrs)`,
+          `Delivery Modes: ${trainer.deliveryModes.join(", ")}`,
+          ``,
+          `Status: Pending Admin Approval`,
+        ].join("\n"),
+      })
+      .catch((err) => console.error("Trainer onboarding admin alert error:", err));
+
+    res.status(existing ? 200 : 201).json({
+      message:
+        trainer.approvalStatus === "approved"
+          ? "Your verified trainer profile has been updated."
+          : "Your Corporate Trainer application has been submitted for verification.",
+      trainerProfile: serializeOwnTrainerProfile(trainer),
+    });
+  } catch (error) {
+    console.error("submitTrainerOnboarding error:", error);
+    res.status(500).json({ error: "Failed to submit trainer onboarding." });
+  }
+};
+
+// PUT /api/trainers/profile (Protected: isAuth + isTrainer)
+export const updateMyTrainerProfile = async (req, res) => {
+  try {
+    const validation = validateMandatoryTrainerFields(req.body);
+    if (validation.error) {
+      return res.status(400).json({ error: validation.error });
+    }
+
+    const trainer = req.trainerProfile;
+    Object.assign(trainer, validation.data);
+    // Governance: preserve approvalStatus, recognitionBadges, isFeaturedOfMonth, membershipStatus
+    await trainer.save();
+
+    res.json({
+      message: "Trainer profile updated successfully.",
+      trainerProfile: serializeOwnTrainerProfile(trainer),
+    });
+  } catch (error) {
+    console.error("updateMyTrainerProfile error:", error);
+    res.status(500).json({ error: "Failed to update trainer profile." });
+  }
+};
+
+// GET /api/trainers/network (Protected: isAuth + isTrainer)
+// Strictly strips commercialsNote, email, and pincode of peer trainers
+export const getTrainerNetwork = async (req, res) => {
+  try {
+    const { specialization, city, search } = req.query;
+    const myTrainerId = req.trainerProfile._id;
+
+    const filter = {
+      approvalStatus: "approved",
+      membershipStatus: "active",
+      _id: { $ne: myTrainerId },
+    };
+
+    if (specialization && specialization !== "all") {
+      filter.specializations = specialization;
+    }
+    if (city && city !== "all") {
+      filter.city = new RegExp(`^${String(city).trim()}$`, "i");
+    }
+
+    let peers = await TrainerProfile.find(filter)
+      .select(
+        "name headline designation organizationOrIndependent city specializations deliveryModes recognitionBadges isFeaturedOfMonth linkedinUrl profilePicture"
+      )
+      .sort({ isFeaturedOfMonth: -1, createdAt: -1 });
+
+    if (search && String(search).trim()) {
+      const q = String(search).trim().toLowerCase();
+      peers = peers.filter((t) =>
+        [
+          t.name,
+          t.headline,
+          t.designation,
+          t.organizationOrIndependent,
+          t.city,
+          ...(t.specializations || []),
+        ]
+          .filter(Boolean)
+          .some((val) => val.toLowerCase().includes(q))
+      );
+    }
+
+    const cities = await TrainerProfile.distinct("city", {
+      approvalStatus: "approved",
+      membershipStatus: "active",
+      _id: { $ne: myTrainerId },
+    });
+
+    res.json({
+      peers: peers.map((t) => ({
+        id: t._id.toString(),
+        name: t.name,
+        headline: t.headline || "",
+        designation: t.designation,
+        organizationOrIndependent:
+          t.organizationOrIndependent || "Independent Trainer",
+        city: t.city,
+        specializations: t.specializations || [],
+        deliveryModes: t.deliveryModes || [],
+        recognitionBadges: t.recognitionBadges || [],
+        isFeaturedOfMonth: Boolean(t.isFeaturedOfMonth),
+        linkedinUrl: t.linkedinUrl,
+        profilePicture: t.profilePicture,
+      })),
+      cities: cities.filter(Boolean).sort(),
+    });
+  } catch (error) {
+    console.error("getTrainerNetwork error:", error);
+    res.status(500).json({ error: "Failed to load peer trainer network." });
+  }
+};
+
+// GET /api/trainers/speaking-applications (Protected: isAuth + isTrainer)
+export const getTrainerSpeakingApplications = async (req, res) => {
+  try {
+    const applications = await TrainerEventApplication.find({
+      trainerId: req.trainerProfile._id,
+    }).sort({ createdAt: -1 });
+
+    res.json({
+      applications: applications.map((a) => ({
+        id: a._id.toString(),
+        opportunityTitle: a.opportunityTitle,
+        eventType: a.eventType,
+        proposedTopic: a.proposedTopic,
+        abstract: a.abstract || "",
+        status: a.status,
+        adminNotes: a.adminNotes || "",
+        createdAt: a.createdAt,
+        updatedAt: a.updatedAt,
+      })),
+    });
+  } catch (error) {
+    console.error("getTrainerSpeakingApplications error:", error);
+    res.status(500).json({ error: "Failed to load speaking applications." });
+  }
+};
+
+// POST /api/trainers/speaking-applications (Protected: isAuth + isTrainer)
+export const createTrainerSpeakingApplication = async (req, res) => {
+  try {
+    const { opportunityTitle, eventType, proposedTopic, abstract } = req.body;
+
+    if (!VALID_SPEAKING_EVENT_TYPES.includes(eventType)) {
+      return res.status(400).json({ error: "Valid event type is required." });
+    }
+    if (!proposedTopic || !String(proposedTopic).trim()) {
+      return res.status(400).json({ error: "Proposed topic is required." });
+    }
+
+    const created = await TrainerEventApplication.create({
+      trainerId: req.trainerProfile._id,
+      userId: req.user._id,
+      opportunityTitle:
+        String(opportunityTitle || "").trim() || `${eventType} Proposal`,
+      eventType,
+      proposedTopic: String(proposedTopic).trim(),
+      abstract: String(abstract || "").trim(),
+      status: "submitted",
+    });
+
+    transporter
+      .sendMail({
+        from: EMAIL_FROM,
+        to: "myhrsg0@gmail.com, hello@myhrsg.org",
+        replyTo: req.trainerProfile.email,
+        subject: `[Trainer Speaking Proposal] ${req.trainerProfile.name}: ${created.eventType}`,
+        text: [
+          `New Corporate Trainer Speaking Proposal`,
+          `Trainer: ${req.trainerProfile.name} (${req.trainerProfile.email})`,
+          `Track: ${created.opportunityTitle}`,
+          `Format: ${created.eventType}`,
+          `Topic: ${created.proposedTopic}`,
+          `Abstract: ${created.abstract || "None"}`,
+        ].join("\n"),
+      })
+      .catch((err) =>
+        console.error("Trainer speaking notification email error:", err)
+      );
+
+    res.status(201).json({
+      message: "Speaking proposal submitted for myHRSG review.",
+      application: {
+        id: created._id.toString(),
+        opportunityTitle: created.opportunityTitle,
+        eventType: created.eventType,
+        proposedTopic: created.proposedTopic,
+        abstract: created.abstract,
+        status: created.status,
+        adminNotes: created.adminNotes,
+        createdAt: created.createdAt,
+      },
+    });
+  } catch (error) {
+    console.error("createTrainerSpeakingApplication error:", error);
+    res.status(500).json({ error: "Failed to submit speaking proposal." });
+  }
+};
+
+// POST /api/trainers/requirements (Public or logged-in Corporate Member)
+export const submitTrainingRequirement = async (req, res) => {
+  try {
+    const {
+      organizationName,
+      contactName,
+      contactEmail,
+      contactPhone,
+      title,
+      specialization,
+      participantCount,
+      targetAudience,
+      city,
+      deliveryMode,
+      preferredDates,
+      budgetRange,
+      description,
+    } = req.body;
+
+    if (
+      !organizationName ||
+      !String(organizationName).trim() ||
+      !contactName ||
+      !String(contactName).trim() ||
+      !contactEmail ||
+      !EMAIL_REGEX.test(String(contactEmail).trim()) ||
+      !title ||
+      !String(title).trim() ||
+      !specialization ||
+      !String(specialization).trim() ||
+      !description ||
+      !String(description).trim()
+    ) {
+      return res.status(400).json({
+        error:
+          "Company Name, Contact Name, valid Work Email, Training Title, Specialization, and Requirement Details are required.",
+      });
+    }
+
+    let organisationId = null;
+    try {
+      const authHeader = req.headers.authorization;
+      if (authHeader && authHeader.startsWith("Bearer ")) {
+        const token = authHeader.split(" ")[1];
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const corpMember = await OrganisationMember.findOne({
+          userId: decoded.id,
+          status: "active",
+        });
+        if (corpMember?.organisationId) {
+          organisationId = corpMember.organisationId;
+        }
+      }
+    } catch {
+      // Public fallback: never block a valid submission if token is missing/expired
+    }
+
+    const parsedCount =
+      participantCount !== undefined &&
+      participantCount !== null &&
+      participantCount !== ""
+        ? Number(participantCount)
+        : null;
+    if (parsedCount !== null && (Number.isNaN(parsedCount) || parsedCount < 1)) {
+      return res
+        .status(400)
+        .json({ error: "Participant count must be a positive number." });
+    }
+
+    const mode = VALID_DELIVERY_MODES.includes(deliveryMode)
+      ? deliveryMode
+      : "Online";
+
+    const requirement = await TrainingRequirement.create({
+      organizationName: String(organizationName).trim(),
+      contactName: String(contactName).trim(),
+      contactEmail: String(contactEmail).trim().toLowerCase(),
+      contactPhone: String(contactPhone || "").trim(),
+      organisationId,
+      title: String(title).trim(),
+      specialization: String(specialization).trim(),
+      participantCount: parsedCount,
+      targetAudience: String(targetAudience || "").trim(),
+      city: String(city || "").trim(),
+      deliveryMode: mode,
+      preferredDates: String(preferredDates || "").trim(),
+      budgetRange: String(budgetRange || "").trim(),
+      description: String(description).trim(),
+      status: "submitted",
+    });
+
+    transporter
+      .sendMail({
+        from: EMAIL_FROM,
+        to: "myhrsg0@gmail.com, hello@myhrsg.org",
+        replyTo: requirement.contactEmail,
+        subject: `[Hire a Trainer] ${requirement.organizationName}: ${requirement.title}`,
+        text: [
+          `New Corporate Training Requirement Submitted`,
+          `Organization: ${requirement.organizationName}`,
+          `Contact: ${requirement.contactName} (${requirement.contactEmail}${
+            requirement.contactPhone ? ` • ${requirement.contactPhone}` : ""
+          })`,
+          `Title: ${requirement.title}`,
+          `Specialization: ${requirement.specialization}`,
+          `City / Mode: ${requirement.city || "Flexible"} / ${requirement.deliveryMode}`,
+          `Participants: ${requirement.participantCount || "Not specified"}`,
+          `Preferred Dates: ${requirement.preferredDates || "Flexible"}`,
+          `Details: ${requirement.description}`,
+        ].join("\n"),
+      })
+      .catch((err) =>
+        console.error("Training requirement admin email error:", err)
+      );
+
+    res.status(201).json({
+      message:
+        "Thank you! Your training requirement has been submitted to the myHRSG curation team.",
+      requirement: {
+        id: requirement._id.toString(),
+        title: requirement.title,
+        status: requirement.status,
+      },
+    });
+  } catch (error) {
+    console.error("submitTrainingRequirement error:", error);
+    res
+      .status(500)
+      .json({ error: "Failed to submit corporate training requirement." });
+  }
+};
+
+// GET /api/trainers/opportunities (Protected: isAuth + isTrainer)
+// Strips private budgetRange and direct corporate contact details
+export const getOpenTrainerOpportunities = async (req, res) => {
+  try {
+    const { specialization, deliveryMode, search } = req.query;
+    const filter = { status: "open_for_trainers" };
+
+    if (specialization && specialization !== "all") {
+      filter.specialization = specialization;
+    }
+    if (deliveryMode && deliveryMode !== "all") {
+      filter.deliveryMode = deliveryMode;
+    }
+
+    let requirements = await TrainingRequirement.find(filter).sort({
+      createdAt: -1,
+    });
+
+    if (search && String(search).trim()) {
+      const q = String(search).trim().toLowerCase();
+      requirements = requirements.filter((r) =>
+        [
+          r.title,
+          r.specialization,
+          r.city,
+          r.targetAudience,
+          r.description,
+          r.organizationName,
+        ]
+          .filter(Boolean)
+          .some((v) => v.toLowerCase().includes(q))
+      );
+    }
+
+    const myApps = await TrainerAssignmentApplication.find({
+      trainerId: req.trainerProfile._id,
+    }).select("requirementId status");
+
+    const appByReqId = new Map();
+    for (const app of myApps) {
+      appByReqId.set(app.requirementId.toString(), app.status);
+    }
+
+    res.json({
+      approvalStatus: req.trainerProfile.approvalStatus,
+      opportunities: requirements.map((r) => {
+        const appStatus = appByReqId.get(r._id.toString()) || null;
+        return {
+          id: r._id.toString(),
+          title: r.title,
+          organizationName: r.organizationName,
+          specialization: r.specialization,
+          participantCount: r.participantCount,
+          targetAudience: r.targetAudience || "",
+          city: r.city || "Pan-India / Flexible",
+          deliveryMode: r.deliveryMode,
+          preferredDates: r.preferredDates || "Flexible",
+          description: r.description,
+          status: r.status,
+          hasApplied: Boolean(appStatus),
+          applicationStatus: appStatus,
+          createdAt: r.createdAt,
+        };
+      }),
+    });
+  } catch (error) {
+    console.error("getOpenTrainerOpportunities error:", error);
+    res.status(500).json({ error: "Failed to load open training opportunities." });
+  }
+};
+
+// GET /api/trainers/my-applications (Protected: isAuth + isTrainer)
+export const getMyAssignmentApplications = async (req, res) => {
+  try {
+    const apps = await TrainerAssignmentApplication.find({
+      trainerId: req.trainerProfile._id,
+    })
+      .populate(
+        "requirementId",
+        "title specialization city deliveryMode organizationName preferredDates status"
+      )
+      .sort({ createdAt: -1 });
+
+    res.json({
+      applications: apps.map((a) => ({
+        id: a._id.toString(),
+        requirementId: a.requirementId?._id?.toString() || null,
+        requirementTitle:
+          a.requirementId?.title || "Corporate Training Requirement",
+        organizationName: a.requirementId?.organizationName || "",
+        specialization: a.requirementId?.specialization || "",
+        city: a.requirementId?.city || "",
+        deliveryMode: a.requirementId?.deliveryMode || "",
+        preferredDates: a.requirementId?.preferredDates || "",
+        requirementStatus: a.requirementId?.status || "",
+        proposedApproach: a.proposedApproach,
+        availability: a.availability,
+        proposedCommercials: a.proposedCommercials || "",
+        status: a.status,
+        adminNotes: a.adminNotes || "",
+        createdAt: a.createdAt,
+        updatedAt: a.updatedAt,
+      })),
+    });
+  } catch (error) {
+    console.error("getMyAssignmentApplications error:", error);
+    res.status(500).json({ error: "Failed to load your assignment applications." });
+  }
+};
+
+// POST /api/trainers/opportunities/:requirementId/apply (Protected: isAuth + isTrainer)
+export const applyToTrainerOpportunity = async (req, res) => {
+  try {
+    const trainer = req.trainerProfile;
+    if (trainer.approvalStatus !== "approved") {
+      return res.status(403).json({
+        error:
+          "Only approved Verified Trainers can apply to corporate training requirements.",
+      });
+    }
+
+    const { requirementId } = req.params;
+    const { proposedApproach, availability, proposedCommercials } = req.body;
+
+    if (
+      !proposedApproach ||
+      !String(proposedApproach).trim() ||
+      !availability ||
+      !String(availability).trim()
+    ) {
+      return res.status(400).json({
+        error: "Proposed Approach and Availability are required.",
+      });
+    }
+
+    const requirement = await TrainingRequirement.findById(requirementId);
+    if (!requirement) {
+      return res.status(404).json({ error: "Training requirement not found." });
+    }
+    if (requirement.status !== "open_for_trainers") {
+      return res.status(400).json({
+        error: "This training requirement is not currently accepting trainer applications.",
+      });
+    }
+
+    const existing = await TrainerAssignmentApplication.findOne({
+      requirementId: requirement._id,
+      trainerId: trainer._id,
+    });
+    if (existing) {
+      return res.status(409).json({
+        error: "You have already submitted an application for this requirement.",
+      });
+    }
+
+    const created = await TrainerAssignmentApplication.create({
+      requirementId: requirement._id,
+      trainerId: trainer._id,
+      userId: req.user._id,
+      proposedApproach: String(proposedApproach).trim(),
+      availability: String(availability).trim(),
+      proposedCommercials: String(proposedCommercials || "").trim(),
+      status: "submitted",
+    });
+
+    transporter
+      .sendMail({
+        from: EMAIL_FROM,
+        to: "myhrsg0@gmail.com, hello@myhrsg.org",
+        replyTo: trainer.email,
+        subject: `[Trainer Application] ${trainer.name} -> ${requirement.title}`,
+        text: [
+          `New Corporate Trainer Application`,
+          `Requirement: ${requirement.title} (${requirement.organizationName})`,
+          `Trainer: ${trainer.name} (${trainer.email}, ${trainer.city})`,
+          `Availability: ${created.availability}`,
+          `Approach: ${created.proposedApproach}`,
+        ].join("\n"),
+      })
+      .catch((err) =>
+        console.error("Trainer assignment application email error:", err)
+      );
+
+    res.status(201).json({
+      message:
+        "Application submitted! The myHRSG review team will shortlist matching trainers for the client.",
+      application: {
+        id: created._id.toString(),
+        requirementId: requirement._id.toString(),
+        status: created.status,
+        createdAt: created.createdAt,
+      },
+    });
+  } catch (error) {
+    console.error("applyToTrainerOpportunity error:", error);
+    res.status(500).json({ error: "Failed to submit application." });
+  }
+};

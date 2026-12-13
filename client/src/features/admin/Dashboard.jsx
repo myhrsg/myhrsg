@@ -43,7 +43,8 @@ import {
     Sliders,
     MessageCircle,
     GripVertical,
-    ExternalLink
+    ExternalLink,
+    GraduationCap
 } from "lucide-react";
 import ImageKit from "imagekit-javascript";
 import {
@@ -67,6 +68,7 @@ import { ConfirmationModal } from "../../components/ConfirmationModal.jsx";
 import RichTextEditor from "../../components/RichTextEditor.jsx";
 import SEOHead from "../../components/SEOHead.jsx";
 import CorporateAdminPanel from "./CorporateAdminPanel.jsx";
+import TrainerAdminPanel from "./TrainerAdminPanel.jsx";
 
 const CHART_COLORS = ['#0A66C2', '#3b82f6', '#1E293B', '#64748b', '#94a3b8', '#CBD5E1', '#F1F5F9'];
 
@@ -231,7 +233,7 @@ export const AdminDashboard = () => {
     const [activeTab, setActiveTab] = useState(() => {
         const params = new URLSearchParams(window.location.search);
         const tab = params.get("tab");
-        const validTabs = ["Overview", "Members", "Corporate Membership", "Secondary Admins", "Mentors", "Sponsors", "Committee", "Events", "Quiz", "Articles", "WhatsApp", "Mass Mail", "Settings"];
+        const validTabs = ["Overview", "Members", "Corporate Membership", "Trainers Network", "Secondary Admins", "Mentors", "Sponsors", "Committee", "Events", "Quiz", "Articles", "WhatsApp", "Mass Mail", "Settings"];
         return (tab && validTabs.includes(tab)) ? tab : "Overview";
     });
     const [eventSubTab, setEventSubTab] = useState("Upcoming Events");
@@ -354,6 +356,7 @@ export const AdminDashboard = () => {
         { icon: LayoutDashboard, label: "Overview" },
         { icon: Users, label: "Members" },
         { icon: Building2, label: "Corporate Membership" },
+        { icon: GraduationCap, label: "Trainers Network" },
         ...(user?.isMainAdmin ? [{ icon: UserPlus, label: "Secondary Admins" }] : []),
         { icon: Users, label: "Mentors" },
         { icon: Gem, label: "Sponsors" },
@@ -2128,6 +2131,21 @@ export const AdminDashboard = () => {
 
                         {activeTab === "Committee" && (
                             <div className="space-y-8">
+                                <div className="bg-blue-50/70 border border-blue-100 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                                    <div className="flex items-center gap-2 text-slate-700">
+                                        <GraduationCap size={16} className="text-[#0A66C2] shrink-0" />
+                                        <span>
+                                            <strong>Committee Trainer Selection:</strong> Committee Admins &amp; Main Admins can review trainer applications, shortlist candidates, and select trainers in the <strong>Trainers Network</strong> tab.
+                                        </span>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setActiveTab("Trainers Network")}
+                                        className="px-4 py-2 rounded-xl bg-[#0A66C2] text-white font-bold hover:bg-[#08529b] transition-colors shrink-0"
+                                    >
+                                        Open Trainers Network
+                                    </button>
+                                </div>
                                 {showForm && (
                                     <motion.section
                                         initial={{ opacity: 0, y: -20 }}
@@ -2939,6 +2957,10 @@ export const AdminDashboard = () => {
 
                         {activeTab === "Corporate Membership" && (
                             <CorporateAdminPanel addToast={addToast} />
+                        )}
+
+                        {activeTab === "Trainers Network" && (
+                            <TrainerAdminPanel addToast={addToast} currentUser={user} />
                         )}
 
                     </div>

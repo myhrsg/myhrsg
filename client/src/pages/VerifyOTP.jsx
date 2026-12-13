@@ -1,12 +1,14 @@
 import { useState, useEffect } from "react";
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
 import { motion } from "motion/react";
-import { ShieldCheck, ArrowRight, RefreshCcw, Building2, User } from "lucide-react";
+import { ShieldCheck, ArrowRight, RefreshCcw, Building2, User, GraduationCap } from "lucide-react";
 import { API_URL } from "../config.js";
 import SEOHead from "../components/SEOHead.jsx";
 import {
   hasCorporateMembership,
   hasIndividualAccess,
+  hasTrainerProfile,
+  getTrainerDestination,
   getIndividualDestination,
 } from "../utils/authRedirect.js";
 
@@ -51,7 +53,12 @@ export const VerifyOTP = () => {
 
       if (res.ok) {
         localStorage.setItem("token", data.token);
-        localStorage.setItem("user", JSON.stringify(data.user)); // includes profileImage, role & corporateMemberships
+        localStorage.setItem("user", JSON.stringify(data.user)); // includes profileImage, role, corporateMemberships & trainerProfile
+
+        if (data.loginIntent === "trainer") {
+          navigate(getTrainerDestination(data.user));
+          return;
+        }
 
         const hasCorp = hasCorporateMembership(data.user);
         const hasInd = hasIndividualAccess(data.user);
@@ -175,6 +182,32 @@ export const VerifyOTP = () => {
                 className="text-slate-600 group-hover:translate-x-1 transition-transform"
               />
             </button>
+
+            {hasTrainerProfile(verifiedUser) && (
+              <button
+                type="button"
+                onClick={() => navigate("/trainer/dashboard")}
+                className="w-full p-5 rounded-2xl border-2 border-slate-100 bg-white hover:border-primary/30 transition-all text-left flex items-center justify-between gap-4 group cursor-pointer"
+              >
+                <div className="flex items-center gap-4">
+                  <div className="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                    <GraduationCap size={20} />
+                  </div>
+                  <div>
+                    <p className="font-black text-slate-900 text-sm">
+                      Trainer Dashboard
+                    </p>
+                    <p className="text-xs text-slate-500 font-medium">
+                      Manage your Corporate Trainer profile &amp; verification
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight
+                  size={18}
+                  className="text-slate-600 group-hover:translate-x-1 transition-transform"
+                />
+              </button>
+            )}
           </div>
         </motion.div>
       </div>

@@ -32,17 +32,31 @@ const About = () => {
   const [mentors, setMentors] = useState([]);
   const [dynamicCommittee, setDynamicCommittee] = useState([]);
   const [activeCity, setActiveCity] = useState(null);
+  const [publicTrainers, setPublicTrainers] = useState([]);
+  const [activeTrainerCity, setActiveTrainerCity] = useState(null);
   const location = useLocation();
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [mentorData, committeeData] = await Promise.all([
+        const [mentorRes, committeeRes, trainerRes] = await Promise.allSettled([
           api.getMentors(),
-          api.getCommittee()
+          api.getCommittee(),
+          api.getPublicTrainers(),
         ]);
+
+        const mentorData = mentorRes.status === "fulfilled" ? mentorRes.value : [];
+        const committeeData =
+          committeeRes.status === "fulfilled" ? committeeRes.value : [];
+        const trainerData =
+          trainerRes.status === "fulfilled"
+            ? trainerRes.value?.trainers || []
+            : [];
+
         setMentors(mentorData);
         setDynamicCommittee(committeeData);
+        setPublicTrainers(trainerData);
+
         if (committeeData && committeeData.length > 0) {
           const grouped = committeeData.reduce((acc, member) => {
             const city = member.city ? member.city.trim().charAt(0).toUpperCase() + member.city.trim().slice(1).toLowerCase() : 'Other';
@@ -52,6 +66,20 @@ const About = () => {
           }, {});
           const sorted = Object.entries(grouped).sort(sortCities);
           if (sorted.length > 0) setActiveCity(sorted[0][0]);
+        }
+
+        if (trainerData && trainerData.length > 0) {
+          const groupedTrainers = trainerData.reduce((acc, t) => {
+            const city = t.city
+              ? t.city.trim().charAt(0).toUpperCase() +
+                t.city.trim().slice(1).toLowerCase()
+              : "Other";
+            if (!acc[city]) acc[city] = [];
+            acc[city].push(t);
+            return acc;
+          }, {});
+          const sortedT = Object.entries(groupedTrainers).sort(sortCities);
+          if (sortedT.length > 0) setActiveTrainerCity(sortedT[0][0]);
         }
       } catch (err) {
         console.error("Failed to fetch data:", err);
@@ -95,6 +123,17 @@ const About = () => {
   }, {});
 
   const sortedCities = Object.entries(groupedCommittee).sort(sortCities);
+
+  const groupedTrainers = publicTrainers.reduce((acc, t) => {
+    const city = t.city
+      ? t.city.trim().charAt(0).toUpperCase() + t.city.trim().slice(1).toLowerCase()
+      : "Other";
+    if (!acc[city]) acc[city] = [];
+    acc[city].push(t);
+    return acc;
+  }, {});
+
+  const sortedTrainerCities = Object.entries(groupedTrainers).sort(sortCities);
 
   return (
     <div className="bg-white min-h-screen overflow-x-hidden">
@@ -334,6 +373,113 @@ const About = () => {
                   </div>
                 </motion.div>
               ))}
+            </div>
+          </section>
+        )}
+
+        {/* City-wise Corporate Trainers (appears automatically once approved trainers exist) */}
+        {sortedTrainerCities.length > 0 && (
+          <section id="trainers" className="pt-10 pb-20 scroll-mt-32">
+            <div className="text-center mb-10">
+              <h2 className="text-4xl font-black text-slate-900 tracking-tight mb-8">
+                Our Trainers
+              </h2>
+
+              <div className="flex flex-wrap justify-center gap-2 mb-8">
+                {sortedTrainerCities.map(([city]) => (
+                  <button
+                    key={city}
+                    onClick={() => setActiveTrainerCity(city)}
+                    className={`px-6 py-2 rounded-full font-bold text-sm transition-all shadow-sm ${
+                      activeTrainerCity === city
+                        ? "bg-primary text-white scale-105"
+                        : "bg-slate-100 text-slate-500 hover:bg-slate-200"
+                    }`}
+                  >
+                    {city}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-8">
+              {sortedTrainerCities
+                .filter(([city]) => city === activeTrainerCity)
+                .map(([city, cityTrainers]) => (
+                  <motion.div
+                    key={city}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3 }}
+                  >
+                    <div className="relative w-full py-4 overflow-hidden">
+                      <div
+                        className={`flex gap-6 ${
+                          cityTrainers.length > 1 ? "group" : "justify-center"
+                        }`}
+                      >
+                        <div
+                          className={`flex gap-6 ${
+                            cityTrainers.length > 1 ? "animate-marquee" : ""
+                          } whitespace-nowrap py-4 hover:[animation-play-state:paused]`}
+                          style={{ animationDuration: "40s" }}
+                        >
+                          {(cityTrainers.length > 1
+                            ? [...cityTrainers, ...cityTrainers, ...cityTrainers]
+                            : cityTrainers
+                          ).map((trainer, idx) => (
+                            <motion.div
+                              key={`${trainer.id || idx}-${idx}`}
+                              className="bg-white rounded-[2.5rem] border border-slate-100 shadow-sm hover:shadow-2xl transition-all group overflow-hidden w-64 flex-shrink-0 whitespace-normal"
+                            >
+                              <div className="aspect-[4/5] relative">
+                                {trainer.profilePicture ? (
+                                  <img
+                                    src={trainer.profilePicture}
+                                    alt={trainer.name}
+                                    className="w-full h-full object-cover object-top grayscale group-hover:grayscale-0 transition-all duration-500"
+                                  />
+                                ) : (
+                                  <div className="w-full h-full bg-slate-100 flex items-center justify-center text-slate-300">
+                                    <Users size={64} />
+                                  </div>
+                                )}
+                                <div className="absolute inset-0 bg-gradient-to-t from-slate-900/90 via-transparent to-transparent" />
+                                <div className="absolute bottom-6 left-6 right-6">
+                                  <h3 className="text-2xl font-black text-white mb-1">
+                                    {trainer.name}
+                                  </h3>
+                                  {trainer.designation && (
+                                    <p className="text-xs font-semibold text-slate-200 line-clamp-1">
+                                      {trainer.designation}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="p-6 flex items-center justify-between bg-white">
+                                <div className="flex items-center text-slate-500 font-bold text-xs">
+                                  <MapPin size={14} className="mr-1 text-primary" />
+                                  {trainer.city}
+                                </div>
+                                {trainer.linkedinUrl && (
+                                  <a
+                                    href={trainer.linkedinUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    aria-label={`View ${trainer.name} on LinkedIn`}
+                                    className="p-3 bg-slate-50 rounded-xl text-slate-400 hover:text-primary hover:bg-primary/5 transition-all"
+                                  >
+                                    <Linkedin size={18} fill="currentColor" />
+                                  </a>
+                                )}
+                              </div>
+                            </motion.div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                ))}
             </div>
           </section>
         )}

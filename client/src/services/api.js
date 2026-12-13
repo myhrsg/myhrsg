@@ -415,5 +415,89 @@ export const api = {
     updateAdminCorporateOpportunity: async (oppId, data) => {
         const res = await axios.patch(`${API_URL}/corporate/admin/opportunities/${oppId}`, data, { headers: getAuthHeader() });
         return res.data;
+    },
+
+    // Corporate Trainers Network (Phase 1)
+    getPublicTrainers: async (params = {}) => {
+        const res = await axios.get(`${API_URL}/trainers/public`, { params });
+        return res.data;
+    },
+    getDirectoryTrainers: async (params = {}) => {
+        const res = await axios.get(`${API_URL}/trainers/directory`, { headers: getAuthHeader(), params });
+        return res.data;
+    },
+    getPublicTrainerById: async (id) => {
+        const res = await axios.get(`${API_URL}/trainers/public/${id}`);
+        return res.data;
+    },
+    getMyTrainerProfile: async () => {
+        const res = await axios.get(`${API_URL}/trainers/me`, { headers: getAuthHeader() });
+        return res.data;
+    },
+    submitTrainerOnboarding: async (data) => {
+        const res = await axios.post(`${API_URL}/trainers/onboarding`, data, { headers: getAuthHeader() });
+        return res.data;
+    },
+    updateMyTrainerProfile: async (data) => {
+        const res = await axios.put(`${API_URL}/trainers/profile`, data, { headers: getAuthHeader() });
+        return res.data;
+    },
+    getTrainerNetwork: async (params = {}) => {
+        const res = await axios.get(`${API_URL}/trainers/network`, { headers: getAuthHeader(), params });
+        return res.data;
+    },
+    getTrainerSpeakingApplications: async () => {
+        const res = await axios.get(`${API_URL}/trainers/speaking-applications`, { headers: getAuthHeader() });
+        return res.data;
+    },
+    createTrainerSpeakingApplication: async (data) => {
+        const res = await axios.post(`${API_URL}/trainers/speaking-applications`, data, { headers: getAuthHeader() });
+        return res.data;
+    },
+
+    // Corporate Trainers Network (Phase 3 Marketplace & Admin/Committee Controls)
+    submitTrainingRequirement: async (data) => {
+        const res = await axios.post(`${API_URL}/trainers/requirements`, data, { headers: getAuthHeader() });
+        return res.data;
+    },
+    getOpenTrainerOpportunities: async (params = {}) => {
+        const res = await axios.get(`${API_URL}/trainers/opportunities`, { headers: getAuthHeader(), params });
+        return res.data;
+    },
+    getMyAssignmentApplications: async () => {
+        const res = await axios.get(`${API_URL}/trainers/my-applications`, { headers: getAuthHeader() });
+        return res.data;
+    },
+    applyToTrainerOpportunity: async (requirementId, data) => {
+        const res = await axios.post(`${API_URL}/trainers/opportunities/${requirementId}/apply`, data, { headers: getAuthHeader() });
+        return res.data;
+    },
+    getAdminTrainerProfiles: async (params = {}) => {
+        const res = await axios.get(`${API_URL}/trainers/admin/profiles`, { headers: getAuthHeader(), params });
+        return res.data;
+    },
+    updateAdminTrainerProfile: async (trainerId, data) => {
+        const res = await axios.patch(`${API_URL}/trainers/admin/profiles/${trainerId}`, data, { headers: getAuthHeader() });
+        return res.data;
+    },
+    getAdminTrainingRequirements: async (params = {}) => {
+        const res = await axios.get(`${API_URL}/trainers/admin/requirements`, { headers: getAuthHeader(), params });
+        return res.data;
+    },
+    updateAdminTrainingRequirement: async (reqId, data) => {
+        const res = await axios.patch(`${API_URL}/trainers/admin/requirements/${reqId}`, data, { headers: getAuthHeader() });
+        return res.data;
+    },
+    updateAdminAssignmentApplication: async (appId, data) => {
+        const res = await axios.patch(`${API_URL}/trainers/admin/applications/${appId}`, data, { headers: getAuthHeader() });
+        return res.data;
+    },
+    getAdminTrainerSpeakingApplications: async (params = {}) => {
+        const res = await axios.get(`${API_URL}/trainers/admin/speaking-applications`, { headers: getAuthHeader(), params });
+        return res.data;
+    },
+    updateAdminTrainerSpeakingApplication: async (appId, data) => {
+        const res = await axios.patch(`${API_URL}/trainers/admin/speaking-applications/${appId}`, data, { headers: getAuthHeader() });
+        return res.data;
     }
 };

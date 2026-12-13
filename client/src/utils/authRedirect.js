@@ -1,12 +1,22 @@
 /**
  * Shared authentication & workspace routing helpers.
  * Ensures existing individual members & admins keep their exact current experience
- * while supporting Organisation-linked corporate accounts safely.
+ * while supporting Organisation-linked corporate accounts and Corporate Trainers safely.
  */
 
 export const hasCorporateMembership = (user) =>
   Array.isArray(user?.corporateMemberships) &&
   user.corporateMemberships.length > 0;
+
+export const hasTrainerProfile = (user) => Boolean(user?.trainerProfile?.id);
+
+export const getTrainerDestination = (user) => {
+  if (!user) return "/login?role=trainer";
+  if (hasTrainerProfile(user)) {
+    return "/trainer/dashboard";
+  }
+  return "/trainer/onboarding";
+};
 
 export const hasIndividualAccess = (user) => {
   if (!user) return false;
@@ -28,9 +38,13 @@ export const getDefaultAuthDestination = (user) => {
   if (!user) return "/login";
   const hasCorp = hasCorporateMembership(user);
   const hasInd = hasIndividualAccess(user);
+  const hasTrainer = hasTrainerProfile(user);
 
   if (hasCorp && !hasInd) {
     return "/corporate/dashboard";
+  }
+  if (hasTrainer && !hasInd && !hasCorp) {
+    return getTrainerDestination(user);
   }
   return getIndividualDestination(user);
 };

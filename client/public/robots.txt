@@ -9,5 +9,8 @@ Disallow: /verify-otp
 Disallow: /waitlist
 Disallow: /profile
 Disallow: /corporate/
+Disallow: /trainer/
+Disallow: /trainers
+Disallow: /hire-a-trainer
 
 Sitemap: https://myhrsg.org/sitemap.xml

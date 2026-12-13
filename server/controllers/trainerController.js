@@ -874,3 +874,127 @@ export const applyToTrainerOpportunity = async (req, res) => {
     res.status(500).json({ error: "Failed to submit application." });
   }
 };
+
+// POST /api/trainers/hire-request (Protected: isAuth + isTrainer)
+export const submitTrainerDashboardHireRequest = async (req, res) => {
+  try {
+    const {
+      trainerId,
+      trainerName,
+      organizationName,
+      contactName,
+      contactEmail,
+      title,
+      specialization,
+      participantCount,
+      targetAudience,
+      city,
+      deliveryMode,
+      preferredDates,
+      notes,
+    } = req.body;
+
+    if (!title || !String(title).trim()) {
+      return res
+        .status(400)
+        .json({ error: "Training topic / title is required." });
+    }
+
+    const resolvedOrgName =
+      String(organizationName || "").trim() ||
+      req.trainerProfile.organizationOrIndependent ||
+      req.trainerProfile.name;
+    const resolvedContactName =
+      String(contactName || "").trim() || req.trainerProfile.name;
+    const resolvedContactEmail = (
+      String(contactEmail || "").trim() || req.trainerProfile.email
+    ).toLowerCase();
+
+    let verifiedTrainer = null;
+    if (trainerId) {
+      verifiedTrainer = await TrainerProfile.findOne({
+        _id: trainerId,
+        approvalStatus: "approved",
+        membershipStatus: "active",
+      }).select("name city designation");
+    }
+
+    const parsedCount =
+      participantCount !== undefined &&
+      participantCount !== null &&
+      participantCount !== ""
+        ? Number(participantCount)
+        : null;
+
+    const noteParts = [
+      verifiedTrainer
+        ? `Requested Trainer / Co-Facilitator: ${verifiedTrainer.name} (${verifiedTrainer.city})`
+        : trainerName
+        ? `Requested Trainer: ${String(trainerName).trim()}`
+        : "Custom Training / Co-Facilitation Requirement",
+      specialization ? `Specialization: ${specialization}` : null,
+      parsedCount ? `Participants: ${parsedCount}` : null,
+      deliveryMode ? `Mode: ${deliveryMode}` : null,
+      city ? `City: ${city}` : null,
+      preferredDates ? `Preferred Dates: ${preferredDates}` : null,
+      notes ? `Details: ${String(notes).trim()}` : null,
+    ].filter(Boolean);
+
+    const requirement = await TrainingRequirement.create({
+      organizationName: resolvedOrgName,
+      contactName: resolvedContactName,
+      contactEmail: resolvedContactEmail,
+      title: String(title).trim(),
+      specialization:
+        String(specialization || "").trim() || "Leadership & Management",
+      participantCount:
+        parsedCount && !Number.isNaN(parsedCount) && parsedCount >= 1
+          ? parsedCount
+          : null,
+      targetAudience: String(targetAudience || "").trim(),
+      city: String(city || "").trim(),
+      deliveryMode: ["Online", "Offline", "Hybrid"].includes(deliveryMode)
+        ? deliveryMode
+        : "Online",
+      preferredDates: String(preferredDates || "").trim(),
+      description: noteParts.join("\n"),
+      status: "submitted",
+      adminNotes: verifiedTrainer
+        ? `Submitted via Trainer Dashboard; requested trainer ID: ${verifiedTrainer._id.toString()}`
+        : "Submitted via Trainer Dashboard",
+    });
+
+    transporter
+      .sendMail({
+        from: EMAIL_FROM,
+        to: "myhrsg0@gmail.com, hello@myhrsg.org",
+        replyTo: resolvedContactEmail,
+        subject: `[Trainer Dashboard Hire Request] ${resolvedOrgName}: ${String(title).trim()}`,
+        text: [
+          `New Trainer Dashboard Hire / Co-Facilitation Request`,
+          `Submitted By Trainer: ${req.trainerProfile.name} (${req.trainerProfile.email})`,
+          `Organization: ${resolvedOrgName}`,
+          `Contact: ${resolvedContactName} (${resolvedContactEmail})`,
+          ...noteParts,
+        ].join("\n"),
+      })
+      .catch((err) =>
+        console.error("Trainer dashboard hire request email error:", err)
+      );
+
+    res.status(201).json({
+      message:
+        "Trainer request submitted with status Submitted. The myHRSG team will coordinate next steps.",
+      requirement: {
+        id: requirement._id.toString(),
+        title: requirement.title,
+        status: requirement.status,
+      },
+    });
+  } catch (error) {
+    console.error("submitTrainerDashboardHireRequest error:", error);
+    res
+      .status(500)
+      .json({ error: "Failed to submit trainer hire request." });
+  }
+};

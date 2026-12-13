@@ -370,6 +370,14 @@ export const api = {
         const res = await axios.patch(`${API_URL}/corporate/requests/${requestId}`, data, { headers: getAuthHeader() });
         return res.data;
     },
+    getCorporateTrainers: async (params = {}) => {
+        const res = await axios.get(`${API_URL}/corporate/trainers`, { headers: getAuthHeader(), params });
+        return res.data;
+    },
+    submitCorporateTrainerHireRequest: async (data) => {
+        const res = await axios.post(`${API_URL}/corporate/trainers/hire-request`, data, { headers: getAuthHeader() });
+        return res.data;
+    },
 
     // Super-Admin Corporate Membership Management
     getAdminCorporateInquiries: async (params = {}) => {
@@ -470,6 +478,10 @@ export const api = {
     },
     applyToTrainerOpportunity: async (requirementId, data) => {
         const res = await axios.post(`${API_URL}/trainers/opportunities/${requirementId}/apply`, data, { headers: getAuthHeader() });
+        return res.data;
+    },
+    submitTrainerDashboardHireRequest: async (data) => {
+        const res = await axios.post(`${API_URL}/trainers/hire-request`, data, { headers: getAuthHeader() });
         return res.data;
     },
     getAdminTrainerProfiles: async (params = {}) => {

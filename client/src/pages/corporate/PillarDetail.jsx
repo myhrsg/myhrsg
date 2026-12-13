@@ -101,13 +101,24 @@ const PillarDetail = () => {
           <h2 className="text-xl font-serif font-bold text-slate-900">
             Included in Your {tierConfig.name} Tier
           </h2>
-          <Link
-            to="/corporate/membership"
-            className="text-xs font-bold text-primary hover:underline inline-flex items-center gap-1"
-          >
-            Compare All Tiers
-            <ArrowRight size={13} />
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            {pillar.id === "talent" && (
+              <Link
+                to="/corporate/trainers"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-dark transition-colors"
+              >
+                Browse &amp; Hire TalentX Trainers
+                <ArrowRight size={13} />
+              </Link>
+            )}
+            <Link
+              to="/corporate/membership"
+              className="text-xs font-bold text-primary hover:underline inline-flex items-center gap-1"
+            >
+              Compare All Tiers
+              <ArrowRight size={13} />
+            </Link>
+          </div>
         </div>
 
         <ul className="space-y-3">

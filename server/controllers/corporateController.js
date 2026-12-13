@@ -4,6 +4,8 @@ import { OrganisationMember } from "../models/OrganisationMember.js";
 import { CorporateActivity } from "../models/CorporateActivity.js";
 import { CorporateOpportunity } from "../models/CorporateOpportunity.js";
 import { CorporateRequest } from "../models/CorporateRequest.js";
+import { TrainerProfile } from "../models/TrainerProfile.js";
+import { TrainingRequirement } from "../models/TrainingRequirement.js";
 import { User } from "../models/User.js";
 import { transporter, EMAIL_FROM } from "../config/email.js";
 
@@ -1159,5 +1161,259 @@ export const updateCorporateRequest = async (req, res) => {
   } catch (error) {
     console.error("updateCorporateRequest error:", error);
     res.status(500).json({ error: "Failed to update corporate request." });
+  }
+};
+
+// GET /api/corporate/trainers (Protected: isAuth + isCorporateMember)
+// Strictly strips private commercialsNote, email, pincode, and adminReviewNotes
+export const getCorporateApprovedTrainers = async (req, res) => {
+  try {
+    const { specialization, city, deliveryMode, search } = req.query;
+
+    const filter = {
+      approvalStatus: "approved",
+      membershipStatus: "active",
+    };
+
+    if (specialization && specialization !== "all") {
+      filter.specializations = specialization;
+    }
+    if (deliveryMode && deliveryMode !== "all") {
+      filter.deliveryModes = deliveryMode;
+    }
+    if (city && city !== "all") {
+      filter.city = new RegExp(`^${String(city).trim()}$`, "i");
+    }
+
+    let trainers = await TrainerProfile.find(filter)
+      .select("-commercialsNote -email -pincode -adminReviewNotes")
+      .sort({ isFeaturedOfMonth: -1, createdAt: -1 });
+
+    if (search && String(search).trim()) {
+      const q = String(search).trim().toLowerCase();
+      trainers = trainers.filter((t) =>
+        [
+          t.name,
+          t.headline,
+          t.designation,
+          t.city,
+          t.organizationOrIndependent,
+          t.bio,
+          ...(t.specializations || []),
+          ...(t.industryExperience || []),
+          ...(t.languages || []),
+          ...(t.portfolioModules || []).map((m) => m.title),
+        ]
+          .filter(Boolean)
+          .some((val) => val.toLowerCase().includes(q))
+      );
+    }
+
+    const cities = await TrainerProfile.distinct("city", {
+      approvalStatus: "approved",
+      membershipStatus: "active",
+    });
+
+    res.json({
+      trainers: trainers.map((t) => ({
+        id: t._id.toString(),
+        _id: t._id.toString(),
+        name: t.name,
+        headline: t.headline || "",
+        designation: t.designation,
+        organizationOrIndependent:
+          t.organizationOrIndependent || "Independent Trainer",
+        totalExperienceYears: t.totalExperienceYears ?? 0,
+        trainingExperienceYears: t.trainingExperienceYears ?? 0,
+        specializations: t.specializations || [],
+        industryExperience: t.industryExperience || [],
+        geographicalCoverage: t.geographicalCoverage || "",
+        deliveryModes: t.deliveryModes || [],
+        languages: t.languages || [],
+        corporateClientsServed: t.corporateClientsServed || [],
+        certifications: t.certifications || [],
+        bio: t.bio || "",
+        portfolioModules: (t.portfolioModules || []).map((m) => ({
+          id: m._id?.toString() || undefined,
+          title: m.title,
+          targetAudience: m.targetAudience || "",
+          duration: m.duration || "",
+          methodology: m.methodology || "",
+          keyOutcomes: m.keyOutcomes || "",
+        })),
+        speakingTopics: t.speakingTopics || [],
+        city: t.city,
+        linkedinUrl: t.linkedinUrl,
+        profilePicture: t.profilePicture,
+        recognitionBadges: t.recognitionBadges || [],
+        isFeaturedOfMonth: Boolean(t.isFeaturedOfMonth),
+      })),
+      cities: cities.filter(Boolean).sort(),
+    });
+  } catch (error) {
+    console.error("getCorporateApprovedTrainers error:", error);
+    res.status(500).json({ error: "Failed to load corporate trainers directory." });
+  }
+};
+
+// POST /api/corporate/trainers/hire-request (Protected: isAuth + isCorporateMember)
+export const submitCorporateHireTrainerRequest = async (req, res) => {
+  try {
+    const org = req.activeMembership.organisationId;
+    if (org.membershipStatus !== "active") {
+      return res.status(403).json({
+        error:
+          "Your organisation's corporate membership must be active before submitting trainer requests.",
+      });
+    }
+
+    const {
+      trainerId,
+      trainerName,
+      organizationName,
+      contactName,
+      contactEmail,
+      title,
+      specialization,
+      participantCount,
+      targetAudience,
+      city,
+      deliveryMode,
+      preferredDates,
+      notes,
+    } = req.body;
+
+    if (!title || !String(title).trim()) {
+      return res.status(400).json({ error: "Training topic / title is required." });
+    }
+
+    const resolvedOrgName = String(organizationName || org.name || "").trim();
+    const resolvedContactName = String(contactName || req.user.name || "").trim();
+    const resolvedContactEmail = String(contactEmail || req.user.email || "")
+      .trim()
+      .toLowerCase();
+
+    let verifiedTrainer = null;
+    if (trainerId) {
+      verifiedTrainer = await TrainerProfile.findOne({
+        _id: trainerId,
+        approvalStatus: "approved",
+        membershipStatus: "active",
+      }).select("name city designation");
+    }
+
+    const requestTitle = verifiedTrainer
+      ? `Trainer Request (${verifiedTrainer.name}): ${String(title).trim()}`
+      : trainerName
+      ? `Trainer Request (${String(trainerName).trim()}): ${String(title).trim()}`
+      : `TalentX Trainer Requirement: ${String(title).trim()}`;
+
+    const parsedCount =
+      participantCount !== undefined &&
+      participantCount !== null &&
+      participantCount !== ""
+        ? Number(participantCount)
+        : null;
+
+    const noteParts = [
+      verifiedTrainer
+        ? `Requested Trainer: ${verifiedTrainer.name} (${verifiedTrainer.city})`
+        : trainerName
+        ? `Requested Trainer: ${String(trainerName).trim()}`
+        : "Open Custom Training Requirement",
+      specialization ? `Specialization: ${specialization}` : null,
+      parsedCount ? `Participants: ${parsedCount}` : null,
+      deliveryMode ? `Mode: ${deliveryMode}` : null,
+      city ? `City: ${city}` : null,
+      preferredDates ? `Preferred Dates: ${preferredDates}` : null,
+      notes ? `Details: ${String(notes).trim()}` : null,
+    ].filter(Boolean);
+
+    // 1. Save CorporateRequest with status "submitted" so it appears immediately in /corporate/activity
+    const corporateReq = await CorporateRequest.create({
+      organisationId: org._id,
+      submittedBy: req.user._id,
+      opportunityId: null,
+      title: requestTitle,
+      pillarId: "talent",
+      requestType: "trainer_request",
+      status: "submitted",
+      notes: noteParts.join("\n"),
+    });
+
+    // 2. Also create a linked TrainingRequirement (status "submitted") for Admin Trainers Network queue
+    const requirement = await TrainingRequirement.create({
+      organizationName: resolvedOrgName || org.name,
+      contactName: resolvedContactName || req.user.name,
+      contactEmail: resolvedContactEmail || req.user.email,
+      organisationId: org._id,
+      title: String(title).trim(),
+      specialization:
+        String(specialization || "").trim() || "Leadership & Management",
+      participantCount:
+        parsedCount && !Number.isNaN(parsedCount) && parsedCount >= 1
+          ? parsedCount
+          : null,
+      targetAudience: String(targetAudience || "").trim(),
+      city: String(city || "").trim(),
+      deliveryMode: ["Online", "Offline", "Hybrid"].includes(deliveryMode)
+        ? deliveryMode
+        : "Online",
+      preferredDates: String(preferredDates || "").trim(),
+      description: noteParts.join("\n"),
+      status: "submitted",
+      adminNotes: verifiedTrainer
+        ? `Requested specific trainer ID: ${verifiedTrainer._id.toString()}`
+        : "",
+    });
+
+    // 3. Log CorporateActivity
+    await logCorporateActivity({
+      organisationId: org._id,
+      actorUserId: req.user._id,
+      actorName: req.user.name,
+      type: "trainer_request",
+      title: `Submitted trainer inquiry: ${String(title).trim()}`,
+      description: verifiedTrainer
+        ? `Requested trainer: ${verifiedTrainer.name}`
+        : "Custom TalentX trainer requirement submitted",
+      pillar: "talent",
+      status: "pending",
+    });
+
+    // 4. Non-blocking admin email notification
+    transporter
+      .sendMail({
+        from: EMAIL_FROM,
+        to: "myhrsg0@gmail.com, hello@myhrsg.org",
+        replyTo: resolvedContactEmail || req.user.email,
+        subject: `[Corporate Trainer Hire Request] ${resolvedOrgName}: ${String(title).trim()}`,
+        text: [
+          `New Corporate Dashboard Trainer Hire Request`,
+          `Organisation: ${resolvedOrgName}`,
+          `Submitted By: ${resolvedContactName} (${resolvedContactEmail})`,
+          ...noteParts,
+        ].join("\n"),
+      })
+      .catch((err) =>
+        console.error("Corporate hire trainer email error:", err)
+      );
+
+    res.status(201).json({
+      message:
+        "Trainer inquiry submitted with status Submitted. Our team will coordinate next steps shortly.",
+      corporateRequest: {
+        id: corporateReq._id.toString(),
+        title: corporateReq.title,
+        status: corporateReq.status,
+      },
+      requirement: {
+        id: requirement._id.toString(),
+        status: requirement.status,
+      },
+    });
+  } catch (error) {
+    console.error("submitCorporateHireTrainerRequest error:", error);
+    res.status(500).json({ error: "Failed to submit trainer hire request." });
   }
 };

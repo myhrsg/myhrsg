@@ -12,6 +12,7 @@ import {
   getOpenTrainerOpportunities,
   getMyAssignmentApplications,
   applyToTrainerOpportunity,
+  submitTrainerDashboardHireRequest,
 } from "../controllers/trainerController.js";
 import {
   getAdminTrainerProfiles,
@@ -65,6 +66,12 @@ router.post(
   isAuth,
   isTrainer,
   applyToTrainerOpportunity
+);
+router.post(
+  "/hire-request",
+  isAuth,
+  isTrainer,
+  submitTrainerDashboardHireRequest
 );
 
 // Admin & Committee Admin Trainers Network Management (Protected: isAuth + isAdmin)

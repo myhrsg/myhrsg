@@ -11,6 +11,7 @@ import {
   Briefcase,
   Building2,
   ChevronDown,
+  Compass,
   FileDown,
   FileText,
   GraduationCap,
@@ -47,6 +48,11 @@ const SIDEBAR_ITEMS = [
     label: "Training Opportunities",
     path: "/trainer/opportunities",
     icon: Briefcase,
+  },
+  {
+    label: "Browse & Hire Trainers",
+    path: "/trainer/trainers",
+    icon: Compass,
   },
 ];
 
@@ -305,7 +311,7 @@ export default function TrainerLayout() {
   );
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
+    <div className="min-h-screen bg-[#F8FAFC] flex flex-col pt-24">
       <SEOHead
         title="Trainer Dashboard – myHRSG Corporate Trainers Network"
         description="Manage your Corporate Trainer profile, portfolio PDF, speaking proposals, and peer network."
@@ -314,7 +320,7 @@ export default function TrainerLayout() {
       />
 
       {/* Persistent Top Header */}
-      <header className="sticky top-0 z-50 h-18 bg-white border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+      <header className="sticky top-24 z-40 h-18 bg-white border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
@@ -449,7 +455,7 @@ export default function TrainerLayout() {
       {/* Body Layout */}
       <div className="flex flex-1 min-h-0">
         {/* Desktop Sidebar */}
-        <aside className="hidden lg:block w-72 shrink-0 bg-white border-r border-slate-200/80 p-4 sticky top-18 h-[calc(100vh-4.5rem)]">
+        <aside className="hidden lg:block w-72 shrink-0 bg-white border-r border-slate-200/80 p-4 sticky top-[10.5rem] h-[calc(100vh-10.5rem)]">
           {renderNavContent()}
         </aside>
 

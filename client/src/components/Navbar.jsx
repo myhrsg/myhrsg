@@ -73,10 +73,11 @@ export const Navbar = () => {
             "/verify-otp",
             "/waitlist",
             "/profile",
-            "/corporate/dashboard",
+            "/corporate/",
             "/corporate-membership",
             "/trainer-membership",
             "/trainers",
+            "/hire-a-trainer",
             "/trainer/",
           ];
           const isExempt = exemptPaths.some(p => location.pathname.startsWith(p));

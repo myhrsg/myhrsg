@@ -41,6 +41,7 @@ import MyMembership from "./pages/corporate/MyMembership.jsx";
 import MyOrganisation from "./pages/corporate/MyOrganisation.jsx";
 import MyActivity from "./pages/corporate/MyActivity.jsx";
 import ExploreOpportunities from "./pages/corporate/ExploreOpportunities.jsx";
+import CorporateTrainers from "./pages/corporate/CorporateTrainers.jsx";
 import TrainerMembership from "./pages/TrainerMembership.jsx";
 import ExploreTrainers from "./pages/ExploreTrainers.jsx";
 import HireATrainer from "./pages/HireATrainer.jsx";
@@ -52,6 +53,7 @@ import TrainerSpeaking from "./pages/trainer/TrainerSpeaking.jsx";
 import TrainerKnowledgeHub from "./pages/trainer/TrainerKnowledgeHub.jsx";
 import TrainerNetwork from "./pages/trainer/TrainerNetwork.jsx";
 import TrainerOpportunities from "./pages/trainer/TrainerOpportunities.jsx";
+import TrainerDirectoryPage from "./pages/trainer/TrainerDirectoryPage.jsx";
 import SEOHead from "./components/SEOHead.jsx";
 import { hasCorporateMembership, hasIndividualAccess, hasTrainerProfile } from "./utils/authRedirect.js";
 
@@ -78,7 +80,7 @@ const WaitlistGate = ({ children }) => {
         "/waitlist",
         "/privacy-policy",
         "/corporate-membership",
-        "/corporate/dashboard",
+        "/corporate/",
         "/trainer-membership",
         "/trainers",
         "/hire-a-trainer",
@@ -157,46 +159,54 @@ const AppContent = () => {
     );
   }
 
-  // Corporate Member Dashboard renders inside its own persistent Top Header + Left Sidebar shell
+  // Corporate Member Dashboard renders with the main website Navbar visible above its sub-header
   if (isCorporateDashboardPath) {
     return (
       <ConfigContext.Provider value={{ isQuizEnabled, setIsQuizEnabled }}>
-        <Routes>
-          <Route path="/corporate" element={<CorporateLayout />}>
-            <Route index element={<Navigate to="/corporate/dashboard" replace />} />
-            <Route path="dashboard" element={<CorporateHome />} />
-            <Route path="membership" element={<MyMembership />} />
-            <Route path="organisation" element={<MyOrganisation />} />
-            <Route path="pillars/:pillarSlug" element={<PillarDetail />} />
-            <Route path="activity" element={<MyActivity />} />
-            <Route path="opportunities" element={<ExploreOpportunities />} />
-            <Route path="*" element={<Navigate to="/corporate/dashboard" replace />} />
-          </Route>
-        </Routes>
+        <div className="min-h-screen bg-white">
+          <Navbar />
+          <Routes>
+            <Route path="/corporate" element={<CorporateLayout />}>
+              <Route index element={<Navigate to="/corporate/dashboard" replace />} />
+              <Route path="dashboard" element={<CorporateHome />} />
+              <Route path="membership" element={<MyMembership />} />
+              <Route path="organisation" element={<MyOrganisation />} />
+              <Route path="pillars/:pillarSlug" element={<PillarDetail />} />
+              <Route path="activity" element={<MyActivity />} />
+              <Route path="opportunities" element={<ExploreOpportunities />} />
+              <Route path="trainers" element={<CorporateTrainers />} />
+              <Route path="*" element={<Navigate to="/corporate/dashboard" replace />} />
+            </Route>
+          </Routes>
+        </div>
       </ConfigContext.Provider>
     );
   }
 
-  // Trainer Dashboard renders inside its own persistent Top Header + Left Sidebar shell
+  // Trainer Dashboard renders with the main website Navbar visible above its sub-header
   if (isTrainerDashboardPath) {
     return (
       <ConfigContext.Provider value={{ isQuizEnabled, setIsQuizEnabled }}>
-        <Routes>
-          <Route path="/trainer" element={<TrainerLayout />}>
-            <Route index element={<Navigate to="/trainer/dashboard" replace />} />
-            <Route path="dashboard" element={<TrainerDashboard />} />
-            <Route path="application-status" element={<TrainerDashboard />} />
-            <Route path="profile" element={<TrainerProfileEditor />} />
-            <Route path="speaking" element={<TrainerSpeaking />} />
-            <Route path="knowledge-hub" element={<TrainerKnowledgeHub />} />
-            <Route path="network" element={<TrainerNetwork />} />
-            <Route
-              path="opportunities"
-              element={<TrainerOpportunities />}
-            />
-            <Route path="*" element={<Navigate to="/trainer/dashboard" replace />} />
-          </Route>
-        </Routes>
+        <div className="min-h-screen bg-white">
+          <Navbar />
+          <Routes>
+            <Route path="/trainer" element={<TrainerLayout />}>
+              <Route index element={<Navigate to="/trainer/dashboard" replace />} />
+              <Route path="dashboard" element={<TrainerDashboard />} />
+              <Route path="application-status" element={<TrainerDashboard />} />
+              <Route path="profile" element={<TrainerProfileEditor />} />
+              <Route path="speaking" element={<TrainerSpeaking />} />
+              <Route path="knowledge-hub" element={<TrainerKnowledgeHub />} />
+              <Route path="network" element={<TrainerNetwork />} />
+              <Route path="trainers" element={<TrainerDirectoryPage />} />
+              <Route
+                path="opportunities"
+                element={<TrainerOpportunities />}
+              />
+              <Route path="*" element={<Navigate to="/trainer/dashboard" replace />} />
+            </Route>
+          </Routes>
+        </div>
       </ConfigContext.Provider>
     );
   }

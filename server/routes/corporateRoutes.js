@@ -11,6 +11,8 @@ import {
   getCorporateActivity,
   createCorporateRequest,
   updateCorporateRequest,
+  getCorporateApprovedTrainers,
+  submitCorporateHireTrainerRequest,
 } from "../controllers/corporateController.js";
 import {
   isAuth,
@@ -55,6 +57,20 @@ router.patch(
   isAuth,
   isCorporateMember,
   updateCorporateRequest
+);
+
+// Corporate Dashboard Approved Trainers Directory & Hire Request
+router.get(
+  "/trainers",
+  isAuth,
+  isCorporateMember,
+  getCorporateApprovedTrainers
+);
+router.post(
+  "/trainers/hire-request",
+  isAuth,
+  isCorporateMember,
+  submitCorporateHireTrainerRequest
 );
 
 // Organisation profile & representative management (Corporate Account Admin only)

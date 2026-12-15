@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Linkedin, Zap, Mail, Instagram } from "lucide-react";
+import { Linkedin, Zap, Mail, Instagram, Shield } from "lucide-react";
 
 export const Footer = () => (
   <footer className="bg-gray-900 text-white py-24">
@@ -7,9 +7,9 @@ export const Footer = () => (
       <div className="grid grid-cols-1 md:grid-cols-4 gap-16">
         <div className="col-span-1 md:col-span-2">
           <Link to="/" className="flex items-center space-x-2 mb-8 group">
-            <img 
-              src="/logo-myHRSG.jpeg" 
-              alt="myHRSG Logo" 
+            <img
+              src="/logo-myHRSG.jpeg"
+              alt="myHRSG Logo"
               className="h-10 w-auto rounded-lg group-hover:scale-105 transition-transform"
             />
             <span className="text-xl font-black tracking-tight text-white">
@@ -118,8 +118,8 @@ export const Footer = () => (
               </a>
             </li>
             <li className="flex items-center space-x-6 pt-4">
-              <a 
-                href="https://www.linkedin.com/company/myhrsg/" 
+              <a
+                href="https://www.linkedin.com/company/myhrsg/"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="LinkedIn"
@@ -127,8 +127,8 @@ export const Footer = () => (
               >
                 <Linkedin size={24} />
               </a>
-              <a 
-                href="https://www.instagram.com/myhrsg/" 
+              <a
+                href="https://www.instagram.com/myhrsg/"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Instagram"
@@ -150,8 +150,9 @@ export const Footer = () => (
           </Link>
           <Link
             to="/login?role=admin"
-            className="text-xs text-gray-500 hover:text-gray-300 transition-colors"
+            className="group inline-flex items-center gap-2 rounded-lg border border-gray-700 bg-gray-800 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:border-[#0A66C2] hover:bg-[#0A66C2]"
           >
+            <Shield size={16} className="text-[#0A66C2] group-hover:text-white transition-colors" />
             Admin Login
           </Link>
         </div>

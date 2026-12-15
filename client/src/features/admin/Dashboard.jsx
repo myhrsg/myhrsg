@@ -229,7 +229,15 @@ export const AdminDashboard = () => {
     const { isQuizEnabled, setIsQuizEnabled } = React.useContext(ConfigContext);
     const [configLoading, setConfigLoading] = useState(false);
 
-    const [loading, setLoading] = useState(true);
+    const [cachedInitialUser] = useState(() => {
+        try {
+            const raw = localStorage.getItem("user");
+            return raw ? JSON.parse(raw) : null;
+        } catch {
+            return null;
+        }
+    });
+    const [loading, setLoading] = useState(() => cachedInitialUser?.role?.toLowerCase() !== "admin");
     const [activeTab, setActiveTab] = useState(() => {
         const params = new URLSearchParams(window.location.search);
         const tab = params.get("tab");
@@ -275,7 +283,7 @@ export const AdminDashboard = () => {
         registrationUrl: "",
         images: []
     });
-    const [user, setUser] = useState(null);
+    const [user, setUser] = useState(cachedInitialUser);
     const [expandedMemberId, setExpandedMemberId] = useState(null);
     const [searchAdminQuery, setSearchAdminQuery] = useState("");
     const [showMemberListView, setShowMemberListView] = useState(false);
@@ -305,6 +313,8 @@ export const AdminDashboard = () => {
         name: "",
         logo: null,
         websiteUrl: "",
+        category: "Partner",
+        description: "",
         order: 0
     });
 
@@ -459,78 +469,75 @@ export const AdminDashboard = () => {
     );
 
     const fetchData = async () => {
-        setLoading(true);
+        if (!user) setLoading(true);
         try {
-            // Step 1: Fetch user identity and permissions first
-            const userData = await api.getMe();
-            const currentUser = userData?.user || null;
-            setUser(currentUser);
+            const [
+                userRes,
+                configRes,
+                memberData,
+                eventData,
+                articleData,
+                mentorData,
+                committeeData,
+                quizData,
+                statsData,
+                sponsorData,
+                galleryData,
+                testimonialData,
+                whatsappData,
+            ] = await Promise.allSettled([
+                api.getMe(),
+                api.getConfig("gallerySpeed"),
+                api.getMembers(),
+                api.getEvents(),
+                api.getArticles({ all: true }),
+                api.getMentors(),
+                api.getCommittee(),
+                api.getQuizQuestions(),
+                api.getAdminStats(),
+                api.getDisplaySponsors(),
+                api.getGalleryItems(),
+                api.getTestimonials(),
+                api.getWhatsAppCommunities(),
+            ]);
 
-            // Step 2: Authorization check
-            if (currentUser?.role?.toLowerCase() !== 'admin') {
-                navigate("/");
-                return;
-            }
-
-            // Step 3: Fetch dashboard data (Don't let these failures crash the UI)
-            try {
-                const [memberData, eventData, articleData, mentorData, committeeData, quizData, statsData, sponsorData, galleryData, testimonialData, whatsappData] = await Promise.allSettled([
-                    api.getMembers(),
-                    api.getEvents(),
-                    api.getArticles({ all: true }),
-                    api.getMentors(),
-                    api.getCommittee(),
-                    api.getQuizQuestions(),
-                    api.getAdminStats(),
-                    api.getDisplaySponsors(),
-                    api.getGalleryItems(),
-                    api.getTestimonials(),
-                    api.getWhatsAppCommunities()
-                ]);
-
-                // Helper to extract data from settled promise
-                const getData = (result) => result.status === 'fulfilled' ? result.value : [];
-                const getObj = (result) => result.status === 'fulfilled' ? result.value : null;
-
-                setMembers(Array.isArray(getData(memberData)) ? getData(memberData) : []);
-                setEvents(Array.isArray(getData(eventData)) ? getData(eventData) : []);
-                setArticles(Array.isArray(getData(articleData)) ? getData(articleData) : []);
-                setMentors(Array.isArray(getData(mentorData)) ? getData(mentorData) : []);
-                setCommittee(Array.isArray(getData(committeeData)) ? getData(committeeData) : []);
-                setQuizQuestions(Array.isArray(getData(quizData)) ? getData(quizData) : []);
-                setStats(getObj(statsData));
-                setDisplaySponsors(Array.isArray(getData(sponsorData)) ? getData(sponsorData) : []);
-                setGalleryItems(Array.isArray(getData(galleryData)) ? getData(galleryData) : []);
-                setTestimonials(Array.isArray(getData(testimonialData)) ? getData(testimonialData) : []);
-                setWhatsappCommunities(Array.isArray(getData(whatsappData)) ? getData(whatsappData) : []);
-
-                try {
-                    const configRes = await api.getConfig("gallerySpeed");
-                    if (configRes && configRes.value) setGallerySpeed(configRes.value);
-                } catch (configErr) {
-                    // Ignore missing config
+            if (userRes.status === "rejected") {
+                const status = userRes.reason?.response?.status;
+                if (status === 401 || status === 403) {
+                    navigate("/login");
+                    return;
                 }
-
-                // Log any failures for debugging
-                [memberData, eventData, articleData, mentorData, committeeData, quizData, statsData, sponsorData, galleryData, testimonialData, whatsappData].forEach((res, idx) => {
-                    if (res.status === 'rejected') {
-                        console.error(`Fetch error for index ${idx}:`, res.reason);
-                    }
-                });
-
-            } catch (dataErr) {
-                console.error("Critical error in data fetch batch:", dataErr);
-                addToast("Some dashboard data failed to load.", "error");
-            }
-
-        } catch (err) {
-            console.error("Authentication check failed:", err);
-            // Only redirect if it's an auth error (401/403)
-            if (err.response?.status === 401 || err.response?.status === 403) {
-                navigate("/login");
-            } else {
                 addToast("Server connection error. Please refresh.", "error");
+            } else {
+                const currentUser = userRes.value?.user || null;
+                setUser(currentUser);
+                if (currentUser?.role?.toLowerCase() !== "admin") {
+                    navigate("/");
+                    return;
+                }
             }
+
+            if (configRes.status === "fulfilled" && configRes.value?.value) {
+                setGallerySpeed(configRes.value.value);
+            }
+
+            const getData = (result) => result.status === "fulfilled" ? result.value : [];
+            const getObj = (result) => result.status === "fulfilled" ? result.value : null;
+
+            setMembers(Array.isArray(getData(memberData)) ? getData(memberData) : []);
+            setEvents(Array.isArray(getData(eventData)) ? getData(eventData) : []);
+            setArticles(Array.isArray(getData(articleData)) ? getData(articleData) : []);
+            setMentors(Array.isArray(getData(mentorData)) ? getData(mentorData) : []);
+            setCommittee(Array.isArray(getData(committeeData)) ? getData(committeeData) : []);
+            setQuizQuestions(Array.isArray(getData(quizData)) ? getData(quizData) : []);
+            setStats(getObj(statsData));
+            setDisplaySponsors(Array.isArray(getData(sponsorData)) ? getData(sponsorData) : []);
+            setGalleryItems(Array.isArray(getData(galleryData)) ? getData(galleryData) : []);
+            setTestimonials(Array.isArray(getData(testimonialData)) ? getData(testimonialData) : []);
+            setWhatsappCommunities(Array.isArray(getData(whatsappData)) ? getData(whatsappData) : []);
+        } catch (err) {
+            console.error("Critical error in data fetch batch:", err);
+            addToast("Some dashboard data failed to load.", "error");
         } finally {
             setLoading(false);
         }
@@ -568,7 +575,7 @@ export const AdminDashboard = () => {
         setShowForm(false);
         setMentorFormData({ name: "", city: "", linkedinUrl: "", photo: null });
         setCommitteeFormData({ name: "", role: "", city: "", linkedinUrl: "", image: null });
-        setSponsorFormData({ name: "", logo: null, websiteUrl: "", order: 0 });
+        setSponsorFormData({ name: "", logo: null, websiteUrl: "", category: "Partner", description: "", order: 0 });
         setGalleryFormData({ caption: "", images: [] });
         setWhatsappFormData({ city: "", whatsappLink: "", qrImage: null });
         setQuizFormData({ question: "", options: ["", "", "", ""], answerIndex: 0 });
@@ -844,6 +851,8 @@ export const AdminDashboard = () => {
         const data = new FormData();
         data.append("name", sponsorFormData.name);
         data.append("websiteUrl", sponsorFormData.websiteUrl);
+        data.append("category", sponsorFormData.category || "Partner");
+        data.append("description", sponsorFormData.description || "");
         data.append("order", sponsorFormData.order);
         if (sponsorFormData.logo && typeof sponsorFormData.logo !== 'string') {
             data.append("logo", sponsorFormData.logo);
@@ -1379,25 +1388,44 @@ export const AdminDashboard = () => {
                                                 {activeTab === "Members" ? "Review and approve new member registrations" : "Moderate administrative staff applications"}
                                             </p>
                                         </div>
-                                        <div className="flex bg-slate-100 p-1 rounded-xl gap-0.5 ml-4">
-                                            <button
-                                                onClick={() => activeTab === 'Members' ? setMemberView("pending") : setSecondaryAdminView("pending")}
-                                                className={`px-4 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all ${(activeTab === 'Members' ? memberView : secondaryAdminView) === 'pending' ? 'bg-white text-primary shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
-                                            >
-                                                Waitlist
-                                            </button>
-                                            <button
-                                                onClick={() => activeTab === 'Members' ? setMemberView("accepted") : setSecondaryAdminView("accepted")}
-                                                className={`px-4 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all ${(activeTab === 'Members' ? memberView : secondaryAdminView) === 'accepted' ? 'bg-white text-primary shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
-                                            >
-                                                Approved
-                                            </button>
-                                            <button
-                                                onClick={() => activeTab === 'Members' ? setMemberView("rejected") : setSecondaryAdminView("rejected")}
-                                                className={`px-4 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all ${(activeTab === 'Members' ? memberView : secondaryAdminView) === 'rejected' ? 'bg-white text-primary shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
-                                            >
-                                                Rejected
-                                            </button>
+                                        <div className="flex flex-wrap items-center gap-2 ml-4">
+                                            <div className="flex bg-slate-100 p-1 rounded-xl gap-0.5">
+                                                <button
+                                                    onClick={() => activeTab === 'Members' ? setMemberView("pending") : setSecondaryAdminView("pending")}
+                                                    className={`px-4 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all ${(activeTab === 'Members' ? memberView : secondaryAdminView) === 'pending' ? 'bg-white text-primary shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
+                                                >
+                                                    Waitlist
+                                                </button>
+                                                <button
+                                                    onClick={() => activeTab === 'Members' ? setMemberView("accepted") : setSecondaryAdminView("accepted")}
+                                                    className={`px-4 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all ${(activeTab === 'Members' ? memberView : secondaryAdminView) === 'accepted' ? 'bg-white text-primary shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
+                                                >
+                                                    Approved
+                                                </button>
+                                            </div>
+                                            {(() => {
+                                                const currentView = activeTab === "Members" ? memberView : secondaryAdminView;
+                                                const setView = activeTab === "Members" ? setMemberView : setSecondaryAdminView;
+                                                const rejectedCount = members.filter((m) =>
+                                                    activeTab === "Members"
+                                                        ? m.role === "member" && m.status === "rejected"
+                                                        : m.role === "admin" && !m.isMainAdmin && m.status === "rejected"
+                                                ).length;
+                                                const isRejectedShown = currentView === "rejected";
+                                                return (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setView(isRejectedShown ? "pending" : "rejected")}
+                                                        className={`px-3.5 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-wider border transition-all ${
+                                                            isRejectedShown
+                                                                ? "bg-rose-600 text-white border-rose-600 shadow-sm"
+                                                                : "bg-white text-slate-500 border-slate-200 hover:border-rose-300 hover:text-rose-600"
+                                                        }`}
+                                                    >
+                                                        {isRejectedShown ? "Hide Rejected" : `Show Rejected (${rejectedCount})`}
+                                                    </button>
+                                                );
+                                            })()}
                                         </div>
                                     </div>
                                     <div className="relative w-full md:w-96">
@@ -1881,9 +1909,31 @@ export const AdminDashboard = () => {
                                                     <input type="number" className="w-full bg-slate-50 border border-slate-100 rounded-2xl py-4 px-6 text-xs font-bold focus:border-primary outline-none" value={sponsorFormData.order} onChange={e => setSponsorFormData({ ...sponsorFormData, order: parseInt(e.target.value) || 0 })} />
                                                 </div>
                                             </div>
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                                <div className="space-y-2">
+                                                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2">Website URL</label>
+                                                    <input className="w-full bg-slate-50 border border-slate-100 rounded-2xl py-4 px-6 text-xs font-bold focus:border-primary outline-none" value={sponsorFormData.websiteUrl} onChange={e => setSponsorFormData({ ...sponsorFormData, websiteUrl: e.target.value })} placeholder="https://..." />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2">Corporate Directory Category</label>
+                                                    <select
+                                                        className="w-full bg-slate-50 border border-slate-100 rounded-2xl py-4 px-6 text-xs font-bold focus:border-primary outline-none"
+                                                        value={sponsorFormData.category || "Partner"}
+                                                        onChange={e => setSponsorFormData({ ...sponsorFormData, category: e.target.value })}
+                                                    >
+                                                        <option value="Partner">Partner / General Sponsor</option>
+                                                        <option value="Academia">Academia (MoU Colleges)</option>
+                                                        <option value="Gifting Companies">Gifting Companies</option>
+                                                        <option value="Insurance Companies">Insurance Companies</option>
+                                                        <option value="Background Verification Companies">Background Verification Companies</option>
+                                                        <option value="MICE (Resorts)">MICE (Resorts)</option>
+                                                        <option value="Corporate Banks">Corporate Banks</option>
+                                                    </select>
+                                                </div>
+                                            </div>
                                             <div className="space-y-2">
-                                                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2">Website URL</label>
-                                                <input className="w-full bg-slate-50 border border-slate-100 rounded-2xl py-4 px-6 text-xs font-bold focus:border-primary outline-none" value={sponsorFormData.websiteUrl} onChange={e => setSponsorFormData({ ...sponsorFormData, websiteUrl: e.target.value })} placeholder="https://..." />
+                                                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2">Short Directory Description (Optional)</label>
+                                                <input className="w-full bg-slate-50 border border-slate-100 rounded-2xl py-4 px-6 text-xs font-bold focus:border-primary outline-none" value={sponsorFormData.description || ""} onChange={e => setSponsorFormData({ ...sponsorFormData, description: e.target.value })} placeholder="Services, campus details, or corporate offerings..." />
                                             </div>
 
                                             <div className="space-y-4">
@@ -1929,6 +1979,9 @@ export const AdminDashboard = () => {
                                             </div>
                                             <div className="text-center space-y-2">
                                                 <p className="font-black text-slate-900 text-sm">{sponsor.name}</p>
+                                                <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-[#0A66C2]">
+                                                    {sponsor.category || "Partner"}
+                                                </span>
                                                 <div className="flex justify-center gap-2">
                                                     <button
                                                         onClick={() => {
@@ -1936,6 +1989,8 @@ export const AdminDashboard = () => {
                                                                 name: sponsor.name,
                                                                 logo: sponsor.logo,
                                                                 websiteUrl: sponsor.websiteUrl || "",
+                                                                category: sponsor.category || "Partner",
+                                                                description: sponsor.description || "",
                                                                 order: sponsor.order || 0
                                                             });
                                                             setEditingId(sponsor._id);

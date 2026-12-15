@@ -63,6 +63,15 @@ export const VerifyOTP = () => {
         const hasCorp = hasCorporateMembership(data.user);
         const hasInd = hasIndividualAccess(data.user);
 
+        if (data.loginIntent === "corporate") {
+          if (hasCorp) {
+            navigate("/corporate/dashboard");
+          } else {
+            navigate("/corporate-membership");
+          }
+          return;
+        }
+
         if (hasCorp && !hasInd) {
           navigate("/corporate/dashboard");
         } else if (hasCorp && hasInd) {

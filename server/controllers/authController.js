@@ -166,7 +166,14 @@ export const linkedinCallback = async (req, res) => {
       const isMainAdmin = MAIN_ADMIN_EMAILS.includes(user.email.toLowerCase());
       // Existing user — Check for role consistency
       if (user.role !== intendedRole && !isMainAdmin) {
-        throw new Error(`You are registered as ${user.role === 'admin' ? 'an admin' : 'a member'}. Please select "${user.role === 'admin' ? 'Admin' : 'Member'}" on the login page to sign in correctly.`);
+        if (user.role === "admin") {
+          throw new Error(
+            'You are registered as an admin. Please use the "Admin Login" link in the website footer to sign in.'
+          );
+        }
+        throw new Error(
+          'You are registered as a member. Please select "Member", "Corporate", or "Trainer" on the login page to sign in correctly.'
+        );
       }
 
       if (isMainAdmin) {
@@ -267,7 +274,14 @@ export const googleCallback = async (req, res) => {
       const isMainAdmin = MAIN_ADMIN_EMAILS.includes(user.email.toLowerCase());
       // Existing user — Check for role consistency
       if (user.role !== intendedRole && !isMainAdmin) {
-        throw new Error(`You are registered as ${user.role === 'admin' ? 'an admin' : 'a member'}. Please select "${user.role === 'admin' ? 'Admin' : 'Member'}" on the login page to sign in correctly.`);
+        if (user.role === "admin") {
+          throw new Error(
+            'You are registered as an admin. Please use the "Admin Login" link in the website footer to sign in.'
+          );
+        }
+        throw new Error(
+          'You are registered as a member. Please select "Member", "Corporate", or "Trainer" on the login page to sign in correctly.'
+        );
       }
 
       if (isMainAdmin) {
@@ -457,7 +471,9 @@ export const manualAuth = async (req, res) => {
     }
 
     const normalizedEmail = String(email).trim().toLowerCase();
-    const loginIntent = ["admin", "trainer"].includes(rawIntent || role)
+    const loginIntent = ["admin", "trainer", "corporate"].includes(
+      rawIntent || role
+    )
       ? rawIntent || role
       : "member";
     const intendedRole = loginIntent === "admin" ? "admin" : "member";
@@ -493,7 +509,14 @@ export const manualAuth = async (req, res) => {
       const isMainAdmin = MAIN_ADMIN_EMAILS.includes(normalizedEmail);
       // User exists, Check for role consistency
       if (user.role !== intendedRole && !isMainAdmin) {
-        throw new Error(`You are registered as ${user.role === 'admin' ? 'an admin' : 'a member'}. Please select "${user.role === 'admin' ? 'Admin' : 'Member'}" on the login page to sign in correctly.`);
+        if (user.role === "admin") {
+          throw new Error(
+            'You are registered as an admin. Please use the "Admin Login" link in the website footer to sign in.'
+          );
+        }
+        throw new Error(
+          'You are registered as a member. Please select "Member", "Corporate", or "Trainer" on the login page to sign in correctly.'
+        );
       }
 
       if (isMainAdmin) {

@@ -1,9 +1,14 @@
 import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { motion } from "motion/react";
-import { UserCircle, ArrowRight, ShieldCheck, Loader2 } from "lucide-react";
+import { UserCircle, ArrowRight, ShieldCheck, Loader2, AlertCircle } from "lucide-react";
 import { API_URL } from "../config.js";
 import SEOHead from "../components/SEOHead.jsx";
+import {
+  validateCompleteProfile,
+  getValidationBannerText,
+  scrollToFirstInvalidField,
+} from "../utils/formValidation.js";
 
 export const CompleteProfile = () => {
   const navigate = useNavigate();
@@ -22,7 +27,7 @@ export const CompleteProfile = () => {
 
   const [status, setStatus] = useState("idle"); // idle, loading, success, waitlist
   const [error, setError] = useState("");
-  const [linkedinError, setLinkedinError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
 
   useEffect(() => {
     const storedUser = localStorage.getItem("user");
@@ -56,17 +61,44 @@ export const CompleteProfile = () => {
 
   if (!user) return null;
 
+  const updateField = (field, value) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    if (fieldErrors[field]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setStatus("loading");
+    if (status === "loading") return;
     setError("");
-    const linkedinPattern = /^https?:\/\/(www\.)?linkedin\.com\/in\/.+/;
-    if (!linkedinPattern.test(formData.linkedin)) {
-      setLinkedinError("Please enter a valid LinkedIn profile URL (e.g. https://linkedin.com/in/username)");
-      setStatus("idle");
+
+    const isMemberRole = user?.role?.toLowerCase() === "member";
+    const requireName = !(user.isLinkedIn && user?.role?.toLowerCase() === "admin");
+    const errors = validateCompleteProfile(formData, {
+      isMemberRole,
+      requireName,
+    });
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      scrollToFirstInvalidField(errors, [
+        "name",
+        "dob",
+        "company",
+        "position",
+        "city",
+        "pincode",
+        "linkedin",
+      ]);
       return;
     }
-    setLinkedinError("");
+
+    setFieldErrors({});
+    setStatus("loading");
 
     try {
       const res = await fetch(`${API_URL}/auth/complete-profile`, {
@@ -154,104 +186,195 @@ export const CompleteProfile = () => {
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-5 text-left">
-            {/* Show Name only if NOT (LinkedIn + Admin) */}
-            {!(user.isLinkedIn && user?.role?.toLowerCase() === "admin") && (
-              <div>
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-widest pl-1">Full Name</label>
-                <input
-                  type="text"
-                  required
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="John Doe"
-                  className="w-full mt-1.5 px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all placeholder:text-slate-400 font-medium"
-                />
+          <form onSubmit={handleSubmit} noValidate className="space-y-5 text-left">
+            {Object.keys(fieldErrors).length > 0 && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 p-3.5 rounded-xl bg-red-50 border border-red-300 text-red-700 text-xs font-bold"
+              >
+                <AlertCircle size={16} className="shrink-0 mt-0.5 text-red-600" />
+                <span>{getValidationBannerText(fieldErrors)}</span>
               </div>
             )}
 
-            <div>
-              <label className="text-xs font-bold text-slate-500 uppercase tracking-widest pl-1">Date of Birth</label>
+            {/* Show Name only if NOT (LinkedIn + Admin) */}
+            {!(user.isLinkedIn && user?.role?.toLowerCase() === "admin") && (
+              <div data-field="name">
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-widest pl-1">
+                  Full Name <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  name="name"
+                  autoComplete="name"
+                  required
+                  value={formData.name}
+                  onChange={(e) => updateField("name", e.target.value)}
+                  placeholder="John Doe"
+                  className={`w-full mt-1.5 px-4 py-3.5 bg-slate-50 border ${
+                    fieldErrors.name
+                      ? "border-red-500 focus:border-red-500 focus:ring-red-100"
+                      : "border-slate-200 focus:border-primary focus:ring-primary/20"
+                  } rounded-xl text-sm focus:ring-2 outline-none transition-all placeholder:text-slate-400 font-medium`}
+                />
+                {fieldErrors.name && (
+                  <p className="mt-1 text-[11px] font-semibold text-red-600 pl-1">
+                    {fieldErrors.name}
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div data-field="dob">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-widest pl-1">
+                Date of Birth <span className="text-red-500">*</span>
+              </label>
               <input
                 type="date"
+                name="dob"
+                autoComplete="bday"
                 required
                 value={formData.dob}
-                onChange={(e) => setFormData({ ...formData, dob: e.target.value })}
-                className="w-full mt-1.5 px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all placeholder:text-slate-400 font-medium text-slate-700"
+                onChange={(e) => updateField("dob", e.target.value)}
+                className={`w-full mt-1.5 px-4 py-3.5 bg-slate-50 border ${
+                  fieldErrors.dob
+                    ? "border-red-500 focus:border-red-500 focus:ring-red-100"
+                    : "border-slate-200 focus:border-primary focus:ring-primary/20"
+                } rounded-xl text-sm focus:ring-2 outline-none transition-all placeholder:text-slate-400 font-medium text-slate-700`}
               />
+              {fieldErrors.dob && (
+                <p className="mt-1 text-[11px] font-semibold text-red-600 pl-1">
+                  {fieldErrors.dob}
+                </p>
+              )}
             </div>
 
-            <div>
-              <label className="text-xs font-bold text-slate-500 uppercase tracking-widest pl-1">Company Name</label>
+            <div data-field="company">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-widest pl-1">
+                Company Name <span className="text-red-500">*</span>
+              </label>
               <input
                 type="text"
+                name="company"
+                autoComplete="organization"
                 required
                 value={formData.company}
-                onChange={(e) => setFormData({ ...formData, company: e.target.value })}
+                onChange={(e) => updateField("company", e.target.value)}
                 placeholder="Acme Corp"
-                className="w-full mt-1.5 px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all placeholder:text-slate-400 font-medium"
+                className={`w-full mt-1.5 px-4 py-3.5 bg-slate-50 border ${
+                  fieldErrors.company
+                    ? "border-red-500 focus:border-red-500 focus:ring-red-100"
+                    : "border-slate-200 focus:border-primary focus:ring-primary/20"
+                } rounded-xl text-sm focus:ring-2 outline-none transition-all placeholder:text-slate-400 font-medium`}
               />
+              {fieldErrors.company && (
+                <p className="mt-1 text-[11px] font-semibold text-red-600 pl-1">
+                  {fieldErrors.company}
+                </p>
+              )}
             </div>
 
-            <div>
-              <label className="text-xs font-bold text-slate-500 uppercase tracking-widest pl-1">Position / Title</label>
+            <div data-field="position">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-widest pl-1">
+                Position / Title <span className="text-red-500">*</span>
+              </label>
               <input
                 type="text"
+                name="position"
+                autoComplete="organization-title"
                 required
                 value={formData.position}
-                onChange={(e) => setFormData({ ...formData, position: e.target.value })}
+                onChange={(e) => updateField("position", e.target.value)}
                 placeholder="HR Manager"
-                className="w-full mt-1.5 px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all placeholder:text-slate-400 font-medium"
+                className={`w-full mt-1.5 px-4 py-3.5 bg-slate-50 border ${
+                  fieldErrors.position
+                    ? "border-red-500 focus:border-red-500 focus:ring-red-100"
+                    : "border-slate-200 focus:border-primary focus:ring-primary/20"
+                } rounded-xl text-sm focus:ring-2 outline-none transition-all placeholder:text-slate-400 font-medium`}
               />
+              {fieldErrors.position && (
+                <p className="mt-1 text-[11px] font-semibold text-red-600 pl-1">
+                  {fieldErrors.position}
+                </p>
+              )}
             </div>
 
             {user?.role?.toLowerCase() === "member" && (
               <div className="flex flex-col sm:flex-row gap-4 sm:gap-4">
-                <div className="flex-1">
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-widest pl-1">City</label>
+                <div className="flex-1" data-field="city">
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-widest pl-1">
+                    City <span className="text-red-500">*</span>
+                  </label>
                   <input
                     type="text"
+                    name="city"
+                    autoComplete="address-level2"
                     required
                     value={formData.city}
-                    onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                    placeholder="New York"
-                    className="w-full mt-1.5 px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all placeholder:text-slate-400 font-medium"
+                    onChange={(e) => updateField("city", e.target.value)}
+                    placeholder="Pune"
+                    className={`w-full mt-1.5 px-4 py-3.5 bg-slate-50 border ${
+                      fieldErrors.city
+                        ? "border-red-500 focus:border-red-500 focus:ring-red-100"
+                        : "border-slate-200 focus:border-primary focus:ring-primary/20"
+                    } rounded-xl text-sm focus:ring-2 outline-none transition-all placeholder:text-slate-400 font-medium`}
                   />
+                  {fieldErrors.city && (
+                    <p className="mt-1 text-[11px] font-semibold text-red-600 pl-1">
+                      {fieldErrors.city}
+                    </p>
+                  )}
                 </div>
-                <div className="w-full sm:w-1/3">
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-widest pl-1">Pincode</label>
+                <div className="w-full sm:w-1/3" data-field="pincode">
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-widest pl-1">
+                    Pincode <span className="text-red-500">*</span>
+                  </label>
                   <input
                     type="text"
+                    name="pincode"
+                    autoComplete="postal-code"
                     required
                     value={formData.pincode}
-                    onChange={(e) => setFormData({ ...formData, pincode: e.target.value })}
-                    placeholder="10001"
-                    className="w-full mt-1.5 px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all placeholder:text-slate-400 font-medium"
+                    onChange={(e) => updateField("pincode", e.target.value)}
+                    placeholder="411001"
+                    className={`w-full mt-1.5 px-4 py-3.5 bg-slate-50 border ${
+                      fieldErrors.pincode
+                        ? "border-red-500 focus:border-red-500 focus:ring-red-100"
+                        : "border-slate-200 focus:border-primary focus:ring-primary/20"
+                    } rounded-xl text-sm focus:ring-2 outline-none transition-all placeholder:text-slate-400 font-medium`}
                   />
+                  {fieldErrors.pincode && (
+                    <p className="mt-1 text-[11px] font-semibold text-red-600 pl-1">
+                      {fieldErrors.pincode}
+                    </p>
+                  )}
                 </div>
               </div>
             )}
 
             {/* LinkedIn URL - Mandatory for all paths to ensure visibility in Dashboard */}
-            <div>
-              <label className="text-xs font-bold text-slate-500 uppercase tracking-widest pl-1">LinkedIn URL</label>
+            <div data-field="linkedin">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-widest pl-1">
+                LinkedIn URL <span className="text-red-500">*</span>
+              </label>
               <input
                 type="url"
+                name="linkedin"
+                autoComplete="url"
                 required
                 value={formData.linkedin}
-                onChange={(e) => {
-                  setFormData({ ...formData, linkedin: e.target.value });
-                  if (e.target.value && !/^https?:\/\/(www\.)?linkedin\.com\/in\/.+/.test(e.target.value)) {
-                    setLinkedinError("Please enter a valid LinkedIn profile URL (e.g. https://linkedin.com/in/username)");
-                  } else {
-                    setLinkedinError("");
-                  }
-                }}
+                onChange={(e) => updateField("linkedin", e.target.value)}
                 placeholder="https://linkedin.com/in/username"
-                className={`w-full mt-1.5 px-4 py-3.5 bg-slate-50 border ${linkedinError ? 'border-red-300 focus:border-red-400 focus:ring-red-100' : 'border-slate-200 focus:border-primary focus:ring-primary/20'} rounded-xl text-sm focus:ring-2 outline-none transition-all placeholder:text-slate-400 font-medium`}
+                className={`w-full mt-1.5 px-4 py-3.5 bg-slate-50 border ${
+                  fieldErrors.linkedin
+                    ? "border-red-500 focus:border-red-500 focus:ring-red-100"
+                    : "border-slate-200 focus:border-primary focus:ring-primary/20"
+                } rounded-xl text-sm focus:ring-2 outline-none transition-all placeholder:text-slate-400 font-medium`}
               />
-              {linkedinError && (
-                <p className="mt-1.5 text-[11px] font-bold text-red-500 pl-1">{linkedinError}</p>
+              {fieldErrors.linkedin && (
+                <p className="mt-1.5 text-[11px] font-bold text-red-600 pl-1">
+                  {fieldErrors.linkedin}
+                </p>
               )}
             </div>
 

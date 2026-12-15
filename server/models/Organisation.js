@@ -28,6 +28,11 @@ const organisationSchema = new mongoose.Schema(
     validUntil: { type: Date, default: null },
     // Nullable/configurable until final seat policy is set upon onboarding
     maxRepresentatives: { type: Number, default: null },
+    // DPDP Act 2023 Consent Records
+    privacyNoticeAccepted: { type: Boolean, default: false },
+    publicProfileConsent: { type: Boolean, default: false },
+    marketingConsent: { type: Boolean, default: false },
+    consentUpdatedAt: { type: Date, default: null },
   },
   {
     timestamps: true,

@@ -11,21 +11,23 @@ import {
   Upload,
 } from "lucide-react";
 import SEOHead from "../../components/SEOHead.jsx";
+import DPDPConsentBlock from "../../components/DPDPConsentBlock.jsx";
 import { api } from "../../services/api.js";
 import {
   DELIVERY_MODES,
   TRAINER_POSITIONING,
   TRAINER_SPECIALIZATIONS,
 } from "../../config/trainerNetworkConfig.js";
+import {
+  validateTrainerForm,
+  getValidationBannerText,
+  scrollToFirstInvalidField,
+} from "../../utils/formValidation.js";
 
 const imagekit = new ImageKit({
   publicKey: "public_B+2/j8qQP/Gd5dggjt/QYzhXTTs=",
   urlEndpoint: "https://ik.imagekit.io/eghvqjnt4",
 });
-
-const LINKEDIN_REGEX =
-  /^https?:\/\/(www\.)?linkedin\.com\/(in|company)\/[A-Za-z0-9._~:/?#[\]@!$&'()*+,;=%-]+$/i;
-const PINCODE_REGEX = /^[1-9][0-9]{5}$|^[A-Za-z0-9\s-]{4,10}$/;
 
 export default function TrainerOnboarding() {
   const navigate = useNavigate();
@@ -35,6 +37,7 @@ export default function TrainerOnboarding() {
   const [submitting, setSubmitting] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [existingStatus, setExistingStatus] = useState(null);
 
   const [formData, setFormData] = useState({
@@ -60,6 +63,10 @@ export default function TrainerOnboarding() {
     bio: "",
     portfolioUrl: "",
     commercialsNote: "",
+    // DPDP Consents
+    privacyNoticeAccepted: false,
+    publicProfileConsent: false,
+    marketingConsent: false,
   });
 
   useEffect(() => {
@@ -114,6 +121,9 @@ export default function TrainerOnboarding() {
             bio: existing.bio || "",
             portfolioUrl: existing.portfolioUrl || "",
             commercialsNote: existing.commercialsNote || "",
+            privacyNoticeAccepted: Boolean(existing.privacyNoticeAccepted),
+            publicProfileConsent: Boolean(existing.publicProfileConsent),
+            marketingConsent: Boolean(existing.marketingConsent),
           });
         } else if (storedUser) {
           setFormData((prev) => ({
@@ -157,6 +167,12 @@ export default function TrainerOnboarding() {
         folder: "/TrainerProfiles",
       });
       setFormData((prev) => ({ ...prev, profilePicture: response.url }));
+      setFieldErrors((prev) => {
+        if (!prev.profilePicture) return prev;
+        const next = { ...prev };
+        delete next.profilePicture;
+        return next;
+      });
     } catch {
       setError(
         "Profile photo upload failed. Please retry or paste a valid image URL."
@@ -164,6 +180,17 @@ export default function TrainerOnboarding() {
     } finally {
       setUploadingPhoto(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const updateField = (field, value) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    if (fieldErrors[field]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
     }
   };
 
@@ -177,6 +204,13 @@ export default function TrainerOnboarding() {
           : [...prev.specializations, title],
       };
     });
+    if (fieldErrors.specializations) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next.specializations;
+        return next;
+      });
+    }
   };
 
   const toggleDeliveryMode = (mode) => {
@@ -185,39 +219,46 @@ export default function TrainerOnboarding() {
       const next = exists
         ? prev.deliveryModes.filter((m) => m !== mode)
         : [...prev.deliveryModes, mode];
-      return { ...prev, deliveryModes: next.length > 0 ? next : [mode] };
+      return { ...prev, deliveryModes: next };
     });
+    if (fieldErrors.deliveryModes) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next.deliveryModes;
+        return next;
+      });
+    }
   };
+
+  const TRAINER_FIELD_ORDER = [
+    "profilePicture",
+    "name",
+    "email",
+    "linkedinUrl",
+    "city",
+    "pincode",
+    "designation",
+    "totalExperienceYears",
+    "trainingExperienceYears",
+    "specializations",
+    "deliveryModes",
+    "privacyNoticeAccepted",
+    "publicProfileConsent",
+  ];
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting || uploadingPhoto) return;
     setError("");
 
-    // Frontend validation for all 6 mandatory fields + expertise
-    if (!formData.name.trim()) return setError("Full Name is required.");
-    if (!formData.email.trim()) return setError("Email ID is required.");
-    if (!LINKEDIN_REGEX.test(formData.linkedinUrl.trim())) {
-      return setError(
-        "Please enter a valid LinkedIn Profile URL (e.g. https://www.linkedin.com/in/username)."
-      );
+    const errors = validateTrainerForm(formData, { requireConsent: true });
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      scrollToFirstInvalidField(errors, TRAINER_FIELD_ORDER);
+      return;
     }
-    if (!formData.city.trim()) return setError("City is required.");
-    if (!PINCODE_REGEX.test(formData.pincode.trim())) {
-      return setError(
-        "Please enter a valid 6-digit Indian pincode or postal code."
-      );
-    }
-    if (!/^https?:\/\/.+/i.test(formData.profilePicture.trim())) {
-      return setError(
-        "A Profile Picture upload (or valid image URL) is required."
-      );
-    }
-    if (!formData.designation.trim()) {
-      return setError("Current Designation / Trainer Title is required.");
-    }
-    if (formData.specializations.length === 0) {
-      return setError("Please select at least one Trainer Specialization.");
-    }
+
+    setFieldErrors({});
 
     try {
       setSubmitting(true);
@@ -258,10 +299,16 @@ export default function TrainerOnboarding() {
 
       navigate("/trainer/dashboard", { replace: true });
     } catch (err) {
-      setError(
-        err?.response?.data?.error ||
-          "Could not submit your trainer application. Please check all fields."
-      );
+      const serverErrors = err?.response?.data?.errors;
+      if (serverErrors && Object.keys(serverErrors).length > 0) {
+        setFieldErrors(serverErrors);
+        scrollToFirstInvalidField(serverErrors, TRAINER_FIELD_ORDER);
+      } else {
+        setError(
+          err?.response?.data?.error ||
+            "Could not submit your trainer application. Please check all fields."
+        );
+      }
     } finally {
       setSubmitting(false);
     }
@@ -321,6 +368,16 @@ export default function TrainerOnboarding() {
             directory only after myHRSG admin approval.
           </div>
 
+          {Object.keys(fieldErrors).length > 0 && (
+            <div
+              role="alert"
+              className="mb-6 flex items-start gap-2.5 p-4 rounded-xl bg-red-50 border border-red-300 text-red-700 text-sm font-bold"
+            >
+              <AlertCircle size={18} className="shrink-0 mt-0.5 text-red-600" />
+              <span>{getValidationBannerText(fieldErrors)}</span>
+            </div>
+          )}
+
           {error && (
             <div className="mb-6 flex items-start gap-2.5 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-semibold">
               <AlertCircle size={18} className="shrink-0 mt-0.5" />
@@ -328,9 +385,20 @@ export default function TrainerOnboarding() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-8">
+          <form onSubmit={handleSubmit} noValidate className="space-y-8">
             {/* Section 1: 6 Mandatory Identity & Location Fields */}
-            <section className="space-y-5">
+            <section
+              className={`space-y-5 rounded-2xl transition-colors ${
+                fieldErrors.profilePicture ||
+                fieldErrors.name ||
+                fieldErrors.email ||
+                fieldErrors.linkedinUrl ||
+                fieldErrors.city ||
+                fieldErrors.pincode
+                  ? "p-4 sm:p-5 bg-red-50/30 border border-red-200"
+                  : ""
+              }`}
+            >
               <div className="border-b border-slate-100 pb-3">
                 <h2 className="font-serif text-xl font-bold text-slate-900">
                   1. Mandatory Identity &amp; Location Details
@@ -341,7 +409,14 @@ export default function TrainerOnboarding() {
               </div>
 
               {/* Profile Picture Upload */}
-              <div className="flex flex-col sm:flex-row sm:items-center gap-5 bg-slate-50 rounded-2xl p-5 border border-slate-200">
+              <div
+                data-field="profilePicture"
+                className={`flex flex-col sm:flex-row sm:items-center gap-5 bg-slate-50 rounded-2xl p-5 border ${
+                  fieldErrors.profilePicture
+                    ? "border-red-500"
+                    : "border-slate-200"
+                }`}
+              >
                 <div className="w-24 h-24 rounded-2xl overflow-hidden bg-white border border-slate-200 flex items-center justify-center shrink-0">
                   {formData.profilePicture ? (
                     <img
@@ -356,7 +431,7 @@ export default function TrainerOnboarding() {
 
                 <div className="flex-1 space-y-2">
                   <label className="block text-xs font-bold text-slate-800">
-                    Profile Picture *
+                    Profile Picture <span className="text-red-500">*</span>
                   </label>
                   <div className="flex flex-wrap items-center gap-3">
                     <button
@@ -383,102 +458,166 @@ export default function TrainerOnboarding() {
                   </div>
                   <input
                     type="url"
+                    name="profilePicture"
+                    autoComplete="photo"
                     required
                     value={formData.profilePicture}
-                    onChange={(e) =>
-                      setFormData({ ...formData, profilePicture: e.target.value })
-                    }
+                    onChange={(e) => updateField("profilePicture", e.target.value)}
                     placeholder="https://ik.imagekit.io/..."
-                    className="w-full px-3.5 py-2 text-xs bg-white border border-slate-200 rounded-xl"
+                    className={`w-full px-3.5 py-2 text-xs bg-white border ${
+                      fieldErrors.profilePicture
+                        ? "border-red-500"
+                        : "border-slate-200"
+                    } rounded-xl outline-none`}
                   />
+                  {fieldErrors.profilePicture && (
+                    <p className="text-xs font-semibold text-red-600">
+                      {fieldErrors.profilePicture}
+                    </p>
+                  )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
+                <div data-field="name">
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Full Name *
+                    Full Name <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
+                    name="name"
+                    autoComplete="name"
                     required
                     value={formData.name}
-                    onChange={(e) =>
-                      setFormData({ ...formData, name: e.target.value })
-                    }
+                    onChange={(e) => updateField("name", e.target.value)}
                     placeholder="Dr. Ananya Deshmukh"
-                    className="w-full px-4 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-[#0A66C2] outline-none"
+                    className={`w-full px-4 py-2.5 text-sm border ${
+                      fieldErrors.name
+                        ? "border-red-500 focus:border-red-500"
+                        : "border-slate-200 focus:border-[#0A66C2]"
+                    } rounded-xl bg-slate-50 focus:bg-white outline-none`}
                   />
+                  {fieldErrors.name && (
+                    <p className="mt-1 text-xs font-semibold text-red-600">
+                      {fieldErrors.name}
+                    </p>
+                  )}
                 </div>
 
-                <div>
+                <div data-field="email">
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Email ID *
+                    Email ID <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="email"
+                    name="email"
+                    autoComplete="email"
                     required
                     value={formData.email}
-                    onChange={(e) =>
-                      setFormData({ ...formData, email: e.target.value })
-                    }
+                    onChange={(e) => updateField("email", e.target.value)}
                     placeholder="trainer@example.com"
-                    className="w-full px-4 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-[#0A66C2] outline-none"
+                    className={`w-full px-4 py-2.5 text-sm border ${
+                      fieldErrors.email
+                        ? "border-red-500 focus:border-red-500"
+                        : "border-slate-200 focus:border-[#0A66C2]"
+                    } rounded-xl bg-slate-50 focus:bg-white outline-none`}
                   />
+                  {fieldErrors.email && (
+                    <p className="mt-1 text-xs font-semibold text-red-600">
+                      {fieldErrors.email}
+                    </p>
+                  )}
                 </div>
 
-                <div className="sm:col-span-2">
+                <div className="sm:col-span-2" data-field="linkedinUrl">
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    LinkedIn Profile URL *
+                    LinkedIn Profile URL <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="url"
+                    name="linkedinUrl"
+                    autoComplete="url"
                     required
                     value={formData.linkedinUrl}
-                    onChange={(e) =>
-                      setFormData({ ...formData, linkedinUrl: e.target.value })
-                    }
+                    onChange={(e) => updateField("linkedinUrl", e.target.value)}
                     placeholder="https://www.linkedin.com/in/your-profile"
-                    className="w-full px-4 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-[#0A66C2] outline-none"
+                    className={`w-full px-4 py-2.5 text-sm border ${
+                      fieldErrors.linkedinUrl
+                        ? "border-red-500 focus:border-red-500"
+                        : "border-slate-200 focus:border-[#0A66C2]"
+                    } rounded-xl bg-slate-50 focus:bg-white outline-none`}
                   />
+                  {fieldErrors.linkedinUrl && (
+                    <p className="mt-1 text-xs font-semibold text-red-600">
+                      {fieldErrors.linkedinUrl}
+                    </p>
+                  )}
                 </div>
 
-                <div>
+                <div data-field="city">
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    City *
+                    City <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
+                    name="city"
+                    autoComplete="address-level2"
                     required
                     value={formData.city}
-                    onChange={(e) =>
-                      setFormData({ ...formData, city: e.target.value })
-                    }
+                    onChange={(e) => updateField("city", e.target.value)}
                     placeholder="Pune"
-                    className="w-full px-4 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-[#0A66C2] outline-none"
+                    className={`w-full px-4 py-2.5 text-sm border ${
+                      fieldErrors.city
+                        ? "border-red-500 focus:border-red-500"
+                        : "border-slate-200 focus:border-[#0A66C2]"
+                    } rounded-xl bg-slate-50 focus:bg-white outline-none`}
                   />
+                  {fieldErrors.city && (
+                    <p className="mt-1 text-xs font-semibold text-red-600">
+                      {fieldErrors.city}
+                    </p>
+                  )}
                 </div>
 
-                <div>
+                <div data-field="pincode">
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Pincode *
+                    Pincode <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
+                    name="pincode"
+                    autoComplete="postal-code"
                     required
                     value={formData.pincode}
-                    onChange={(e) =>
-                      setFormData({ ...formData, pincode: e.target.value })
-                    }
+                    onChange={(e) => updateField("pincode", e.target.value)}
                     placeholder="411001"
-                    className="w-full px-4 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-[#0A66C2] outline-none"
+                    className={`w-full px-4 py-2.5 text-sm border ${
+                      fieldErrors.pincode
+                        ? "border-red-500 focus:border-red-500"
+                        : "border-slate-200 focus:border-[#0A66C2]"
+                    } rounded-xl bg-slate-50 focus:bg-white outline-none`}
                   />
+                  {fieldErrors.pincode && (
+                    <p className="mt-1 text-xs font-semibold text-red-600">
+                      {fieldErrors.pincode}
+                    </p>
+                  )}
                 </div>
               </div>
             </section>
 
             {/* Section 2: Professional & Expertise Details */}
-            <section className="space-y-5">
+            <section
+              className={`space-y-5 rounded-2xl transition-colors ${
+                fieldErrors.designation ||
+                fieldErrors.totalExperienceYears ||
+                fieldErrors.trainingExperienceYears ||
+                fieldErrors.specializations ||
+                fieldErrors.deliveryModes
+                  ? "p-4 sm:p-5 bg-red-50/30 border border-red-200"
+                  : ""
+              }`}
+            >
               <div className="border-b border-slate-100 pb-3">
                 <h2 className="font-serif text-xl font-bold text-slate-900">
                   2. Training Specializations &amp; Experience
@@ -486,20 +625,29 @@ export default function TrainerOnboarding() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
+                <div data-field="designation">
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Current Designation / Trainer Title *
+                    Current Designation / Trainer Title <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
+                    name="designation"
+                    autoComplete="organization-title"
                     required
                     value={formData.designation}
-                    onChange={(e) =>
-                      setFormData({ ...formData, designation: e.target.value })
-                    }
+                    onChange={(e) => updateField("designation", e.target.value)}
                     placeholder="Principal Leadership Facilitator & Coach"
-                    className="w-full px-4 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-[#0A66C2] outline-none"
+                    className={`w-full px-4 py-2.5 text-sm border ${
+                      fieldErrors.designation
+                        ? "border-red-500 focus:border-red-500"
+                        : "border-slate-200 focus:border-[#0A66C2]"
+                    } rounded-xl bg-slate-50 focus:bg-white outline-none`}
                   />
+                  {fieldErrors.designation && (
+                    <p className="mt-1 text-xs font-semibold text-red-600">
+                      {fieldErrors.designation}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -508,60 +656,80 @@ export default function TrainerOnboarding() {
                   </label>
                   <input
                     type="text"
+                    name="organizationOrIndependent"
+                    autoComplete="organization"
                     value={formData.organizationOrIndependent}
                     onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        organizationOrIndependent: e.target.value,
-                      })
+                      updateField("organizationOrIndependent", e.target.value)
                     }
                     placeholder="Independent Trainer"
                     className="w-full px-4 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-[#0A66C2] outline-none"
                   />
                 </div>
 
-                <div>
+                <div data-field="totalExperienceYears">
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Total Work Experience (Years)
+                    Total Work Experience (Years) <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="number"
+                    name="totalExperienceYears"
                     min="0"
                     value={formData.totalExperienceYears}
                     onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        totalExperienceYears: e.target.value,
-                      })
+                      updateField("totalExperienceYears", e.target.value)
                     }
                     placeholder="12"
-                    className="w-full px-4 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-[#0A66C2] outline-none"
+                    className={`w-full px-4 py-2.5 text-sm border ${
+                      fieldErrors.totalExperienceYears
+                        ? "border-red-500 focus:border-red-500"
+                        : "border-slate-200 focus:border-[#0A66C2]"
+                    } rounded-xl bg-slate-50 focus:bg-white outline-none`}
                   />
+                  {fieldErrors.totalExperienceYears && (
+                    <p className="mt-1 text-xs font-semibold text-red-600">
+                      {fieldErrors.totalExperienceYears}
+                    </p>
+                  )}
                 </div>
 
-                <div>
+                <div data-field="trainingExperienceYears">
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Corporate Training Experience (Years)
+                    Corporate Training Experience (Years) <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="number"
+                    name="trainingExperienceYears"
                     min="0"
                     value={formData.trainingExperienceYears}
                     onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        trainingExperienceYears: e.target.value,
-                      })
+                      updateField("trainingExperienceYears", e.target.value)
                     }
                     placeholder="8"
-                    className="w-full px-4 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-[#0A66C2] outline-none"
+                    className={`w-full px-4 py-2.5 text-sm border ${
+                      fieldErrors.trainingExperienceYears
+                        ? "border-red-500 focus:border-red-500"
+                        : "border-slate-200 focus:border-[#0A66C2]"
+                    } rounded-xl bg-slate-50 focus:bg-white outline-none`}
                   />
+                  {fieldErrors.trainingExperienceYears && (
+                    <p className="mt-1 text-xs font-semibold text-red-600">
+                      {fieldErrors.trainingExperienceYears}
+                    </p>
+                  )}
                 </div>
               </div>
 
-              <div>
+              <div
+                data-field="specializations"
+                className={
+                  fieldErrors.specializations
+                    ? "p-3 rounded-xl border border-red-400 bg-white"
+                    : ""
+                }
+              >
                 <label className="block text-xs font-bold text-slate-700 mb-2">
-                  Trainer Specializations * (Select all that apply)
+                  Trainer Specializations <span className="text-red-500">*</span> (Select all that apply)
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {TRAINER_SPECIALIZATIONS.map((spec) => {
@@ -584,11 +752,23 @@ export default function TrainerOnboarding() {
                     );
                   })}
                 </div>
+                {fieldErrors.specializations && (
+                  <p className="mt-2 text-xs font-semibold text-red-600">
+                    {fieldErrors.specializations}
+                  </p>
+                )}
               </div>
 
-              <div>
+              <div
+                data-field="deliveryModes"
+                className={
+                  fieldErrors.deliveryModes
+                    ? "p-3 rounded-xl border border-red-400 bg-white"
+                    : ""
+                }
+              >
                 <label className="block text-xs font-bold text-slate-700 mb-2">
-                  Delivery Modes
+                  Delivery Modes <span className="text-red-500">*</span>
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {DELIVERY_MODES.map((mode) => {
@@ -609,6 +789,11 @@ export default function TrainerOnboarding() {
                     );
                   })}
                 </div>
+                {fieldErrors.deliveryModes && (
+                  <p className="mt-2 text-xs font-semibold text-red-600">
+                    {fieldErrors.deliveryModes}
+                  </p>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -748,6 +933,13 @@ export default function TrainerOnboarding() {
                 />
               </div>
             </section>
+
+            <DPDPConsentBlock
+              variant="trainer"
+              values={formData}
+              onChange={updateField}
+              errors={fieldErrors}
+            />
 
             <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4">
               <p className="text-xs text-slate-500 max-w-md">

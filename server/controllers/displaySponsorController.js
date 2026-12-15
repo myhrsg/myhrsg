@@ -21,7 +21,7 @@ export const getDisplaySponsors = async (req, res) => {
 
 export const createDisplaySponsor = async (req, res) => {
   try {
-    const { name, websiteUrl, order } = req.body;
+    const { name, websiteUrl, order, category, description } = req.body;
     let logoUrl = "";
 
     if (req.file) {
@@ -43,6 +43,8 @@ export const createDisplaySponsor = async (req, res) => {
         name, 
         logo: logoUrl, 
         websiteUrl, 
+        category: category || "Partner",
+        description: (description || "").trim(),
         order: parseInt(order) || 0 
     });
     
@@ -55,7 +57,7 @@ export const createDisplaySponsor = async (req, res) => {
 
 export const updateDisplaySponsor = async (req, res) => {
   try {
-    const { name, websiteUrl, order } = req.body;
+    const { name, websiteUrl, order, category, description } = req.body;
     const sponsor = await DisplaySponsor.findById(req.params.id);
     if (!sponsor) return res.status(404).json({ error: "Sponsor not found" });
 
@@ -70,6 +72,8 @@ export const updateDisplaySponsor = async (req, res) => {
 
     sponsor.name = name || sponsor.name;
     sponsor.websiteUrl = websiteUrl !== undefined ? websiteUrl : sponsor.websiteUrl;
+    if (category !== undefined) sponsor.category = category || "Partner";
+    if (description !== undefined) sponsor.description = String(description || "").trim();
     sponsor.order = order !== undefined ? parseInt(order) : sponsor.order;
 
     await sponsor.save();

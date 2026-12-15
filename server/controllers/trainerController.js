@@ -4,6 +4,7 @@ import { TrainerEventApplication } from "../models/TrainerEventApplication.js";
 import { TrainingRequirement } from "../models/TrainingRequirement.js";
 import { TrainerAssignmentApplication } from "../models/TrainerAssignmentApplication.js";
 import { OrganisationMember } from "../models/OrganisationMember.js";
+import { User } from "../models/User.js";
 import { transporter, EMAIL_FROM } from "../config/email.js";
 
 const LINKEDIN_REGEX =
@@ -117,16 +118,22 @@ const serializeOwnTrainerProfile = (trainer) =>
         portfolioUrl: trainer.portfolioUrl || "",
         commercialsNote: trainer.commercialsNote || "",
         approvalStatus: trainer.approvalStatus,
+        isProfilePublished: trainer.isProfilePublished !== false,
         adminReviewNotes: trainer.adminReviewNotes || "",
         recognitionBadges: trainer.recognitionBadges || [],
         isFeaturedOfMonth: Boolean(trainer.isFeaturedOfMonth),
         membershipStatus: trainer.membershipStatus || "active",
+        privacyNoticeAccepted: Boolean(trainer.privacyNoticeAccepted),
+        publicProfileConsent: Boolean(trainer.publicProfileConsent),
+        marketingConsent: Boolean(trainer.marketingConsent),
+        consentUpdatedAt: trainer.consentUpdatedAt || null,
         createdAt: trainer.createdAt,
         updatedAt: trainer.updatedAt,
       }
     : null;
 
-const validateMandatoryTrainerFields = (body) => {
+const validateMandatoryTrainerFields = (body, { requireConsent = false } = {}) => {
+  const errors = {};
   const name = String(body.name || "").trim();
   const email = String(body.email || "").trim().toLowerCase();
   const linkedinUrl = String(body.linkedinUrl || "").trim();
@@ -135,45 +142,76 @@ const validateMandatoryTrainerFields = (body) => {
   const profilePicture = String(body.profilePicture || "").trim();
   const designation = String(body.designation || "").trim();
 
-  if (!name) return { error: "Full Name is required." };
+  if (!name) errors.name = "Full Name is required.";
   if (!email || !EMAIL_REGEX.test(email)) {
-    return { error: "A valid Email ID is required." };
+    errors.email = "A valid Email ID is required.";
   }
   if (!linkedinUrl || !LINKEDIN_REGEX.test(linkedinUrl)) {
-    return {
-      error:
-        "A valid LinkedIn Profile URL is required (e.g. https://www.linkedin.com/in/username).",
-    };
+    errors.linkedinUrl =
+      "A valid LinkedIn Profile URL is required (e.g. https://www.linkedin.com/in/username).";
   }
-  if (!city) return { error: "City is required." };
+  if (!city) errors.city = "City is required.";
   if (!pincode || !PINCODE_REGEX.test(pincode)) {
-    return {
-      error: "A valid 6-digit Indian pincode or postal code is required.",
-    };
+    errors.pincode = "A valid 6-digit Indian pincode or postal code is required.";
   }
   if (!profilePicture || !IMAGE_URL_REGEX.test(profilePicture)) {
-    return {
-      error: "A valid Profile Picture upload or URL is required.",
-    };
+    errors.profilePicture = "A valid Profile Picture upload or URL is required.";
   }
   if (!designation) {
-    return { error: "Current Designation / Trainer Title is required." };
+    errors.designation = "Current Designation / Trainer Title is required.";
   }
 
   const specializations = normalizeStringArray(body.specializations);
   if (specializations.length === 0) {
-    return { error: "Please select at least one Trainer Specialization." };
+    errors.specializations = "Please select at least one Trainer Specialization.";
   }
 
-  const totalExp = Number(body.totalExperienceYears ?? 0);
-  const trainingExp = Number(body.trainingExperienceYears ?? 0);
-  if (Number.isNaN(totalExp) || totalExp < 0 || Number.isNaN(trainingExp) || trainingExp < 0) {
-    return { error: "Experience years must be non-negative numbers." };
+  const rawTotalExp = body.totalExperienceYears;
+  const rawTrainingExp = body.trainingExperienceYears;
+  const totalExp = Number(rawTotalExp);
+  const trainingExp = Number(rawTrainingExp);
+  if (
+    rawTotalExp === "" ||
+    rawTotalExp === null ||
+    rawTotalExp === undefined ||
+    Number.isNaN(totalExp) ||
+    totalExp < 0
+  ) {
+    errors.totalExperienceYears = "Total experience years must be a non-negative number.";
+  }
+  if (
+    rawTrainingExp === "" ||
+    rawTrainingExp === null ||
+    rawTrainingExp === undefined ||
+    Number.isNaN(trainingExp) ||
+    trainingExp < 0
+  ) {
+    errors.trainingExperienceYears =
+      "Training experience years must be a non-negative number.";
   }
 
   const deliveryModes = normalizeStringArray(body.deliveryModes).filter((m) =>
     VALID_DELIVERY_MODES.includes(m)
   );
+  if (deliveryModes.length === 0) {
+    errors.deliveryModes = "Please select at least one delivery mode (Online, Offline, or Hybrid).";
+  }
+
+  if (requireConsent) {
+    if (body.privacyNoticeAccepted !== true) {
+      errors.privacyNoticeAccepted =
+        "Please accept the Trainer Membership Privacy Notice to proceed.";
+    }
+    if (body.publicProfileConsent !== true) {
+      errors.publicProfileConsent =
+        "Please grant permission to publish your Trainer Profile in the directory.";
+    }
+  }
+
+  const firstError = Object.values(errors)[0];
+  if (firstError) {
+    return { error: firstError, errors };
+  }
 
   return {
     data: {
@@ -195,7 +233,7 @@ const validateMandatoryTrainerFields = (body) => {
       portfolioModules: normalizePortfolioModules(body.portfolioModules),
       industryExperience: normalizeStringArray(body.industryExperience),
       geographicalCoverage: String(body.geographicalCoverage || "").trim(),
-      deliveryModes: deliveryModes.length > 0 ? deliveryModes : ["Online"],
+      deliveryModes,
       languages: normalizeStringArray(body.languages),
       corporateClientsServed: normalizeStringArray(body.corporateClientsServed),
       certifications: normalizeStringArray(body.certifications),
@@ -214,6 +252,8 @@ export const getPublicTrainers = async (req, res) => {
     const filter = {
       approvalStatus: "approved",
       membershipStatus: "active",
+      isProfilePublished: { $ne: false },
+      publicProfileConsent: { $ne: false },
     };
 
     if (specialization && specialization !== "all") {
@@ -253,6 +293,8 @@ export const getPublicTrainers = async (req, res) => {
     const allApprovedCities = await TrainerProfile.distinct("city", {
       approvalStatus: "approved",
       membershipStatus: "active",
+      isProfilePublished: { $ne: false },
+      publicProfileConsent: { $ne: false },
     });
 
     res.json({
@@ -272,6 +314,8 @@ export const getPublicTrainerById = async (req, res) => {
       _id: req.params.id,
       approvalStatus: "approved",
       membershipStatus: "active",
+      isProfilePublished: { $ne: false },
+      publicProfileConsent: { $ne: false },
     });
 
     if (!trainer) {
@@ -301,16 +345,28 @@ export const getMyTrainerProfile = async (req, res) => {
 // POST /api/trainers/onboarding
 export const submitTrainerOnboarding = async (req, res) => {
   try {
-    const validation = validateMandatoryTrainerFields(req.body);
+    const validation = validateMandatoryTrainerFields(req.body, {
+      requireConsent: true,
+    });
     if (validation.error) {
-      return res.status(400).json({ error: validation.error });
+      return res.status(400).json({
+        error: validation.error,
+        errors: validation.errors || {},
+      });
     }
+
+    const consentPayload = {
+      privacyNoticeAccepted: true,
+      publicProfileConsent: true,
+      marketingConsent: Boolean(req.body.marketingConsent),
+      consentUpdatedAt: new Date(),
+    };
 
     const existing = await TrainerProfile.findOne({ userId: req.user._id });
     let trainer;
 
     if (existing) {
-      Object.assign(existing, validation.data);
+      Object.assign(existing, validation.data, consentPayload);
       // Never auto-approve via user submission; resubmit sets pending if not already approved
       if (existing.approvalStatus !== "approved") {
         existing.approvalStatus = "pending";
@@ -320,6 +376,7 @@ export const submitTrainerOnboarding = async (req, res) => {
       trainer = await TrainerProfile.create({
         userId: req.user._id,
         ...validation.data,
+        ...consentPayload,
         approvalStatus: "pending",
         membershipStatus: "active",
       });
@@ -365,13 +422,48 @@ export const submitTrainerOnboarding = async (req, res) => {
 // PUT /api/trainers/profile (Protected: isAuth + isTrainer)
 export const updateMyTrainerProfile = async (req, res) => {
   try {
-    const validation = validateMandatoryTrainerFields(req.body);
+    const validation = validateMandatoryTrainerFields(req.body, {
+      requireConsent: false,
+    });
     if (validation.error) {
-      return res.status(400).json({ error: validation.error });
+      return res.status(400).json({
+        error: validation.error,
+        errors: validation.errors || {},
+      });
     }
 
     const trainer = req.trainerProfile;
-    Object.assign(trainer, validation.data);
+
+    // Permanent LinkedIn Lock: linkedinUrl cannot be overwritten once set on registration
+    if (
+      trainer.linkedinUrl &&
+      validation.data.linkedinUrl &&
+      validation.data.linkedinUrl.trim().toLowerCase() !==
+        trainer.linkedinUrl.trim().toLowerCase()
+    ) {
+      return res.status(400).json({
+        error:
+          "LinkedIn URL cannot be edited after registration. Contact hello@myhrsg.org for admin review.",
+        errors: {
+          linkedinUrl:
+            "LinkedIn URL cannot be edited after registration. Contact hello@myhrsg.org for admin review.",
+        },
+      });
+    }
+
+    const preservedLinkedinUrl = trainer.linkedinUrl || validation.data.linkedinUrl;
+    Object.assign(trainer, validation.data, {
+      linkedinUrl: preservedLinkedinUrl,
+    });
+    if (typeof req.body.marketingConsent === "boolean") {
+      trainer.marketingConsent = req.body.marketingConsent;
+      trainer.consentUpdatedAt = new Date();
+    }
+    if (typeof req.body.publicProfileConsent === "boolean") {
+      trainer.publicProfileConsent = req.body.publicProfileConsent;
+      trainer.isProfilePublished = req.body.publicProfileConsent;
+      trainer.consentUpdatedAt = new Date();
+    }
     // Governance: preserve approvalStatus, recognitionBadges, isFeaturedOfMonth, membershipStatus
     await trainer.save();
 
@@ -395,6 +487,8 @@ export const getTrainerNetwork = async (req, res) => {
     const filter = {
       approvalStatus: "approved",
       membershipStatus: "active",
+      isProfilePublished: { $ne: false },
+      publicProfileConsent: { $ne: false },
       _id: { $ne: myTrainerId },
     };
 
@@ -430,6 +524,8 @@ export const getTrainerNetwork = async (req, res) => {
     const cities = await TrainerProfile.distinct("city", {
       approvalStatus: "approved",
       membershipStatus: "active",
+      isProfilePublished: { $ne: false },
+      publicProfileConsent: { $ne: false },
       _id: { $ne: myTrainerId },
     });
 
@@ -996,5 +1092,98 @@ export const submitTrainerDashboardHireRequest = async (req, res) => {
     res
       .status(500)
       .json({ error: "Failed to submit trainer hire request." });
+  }
+};
+
+// PATCH /api/trainers/privacy (Protected: isAuth + isTrainer)
+export const updateTrainerPrivacySettings = async (req, res) => {
+  try {
+    const trainer = req.trainerProfile;
+    const { isProfilePublished, marketingConsent } = req.body;
+
+    if (typeof isProfilePublished === "boolean") {
+      trainer.isProfilePublished = isProfilePublished;
+      trainer.publicProfileConsent = isProfilePublished;
+      trainer.consentUpdatedAt = new Date();
+    }
+    if (typeof marketingConsent === "boolean") {
+      trainer.marketingConsent = marketingConsent;
+      trainer.consentUpdatedAt = new Date();
+    }
+
+    await trainer.save();
+
+    res.json({
+      message: "Privacy & visibility preferences updated.",
+      trainerProfile: serializeOwnTrainerProfile(trainer),
+    });
+  } catch (error) {
+    console.error("updateTrainerPrivacySettings error:", error);
+    res.status(500).json({ error: "Failed to update privacy settings." });
+  }
+};
+
+// POST /api/trainers/withdraw (Protected: isAuth + isTrainer)
+export const withdrawTrainerApplication = async (req, res) => {
+  try {
+    const trainer = req.trainerProfile;
+    if (trainer.approvalStatus === "approved") {
+      return res.status(400).json({
+        error:
+          "Approved profiles cannot be withdrawn as pending applications. Use the Profile Visibility toggle to unpublish your directory listing.",
+      });
+    }
+
+    trainer.approvalStatus = "withdrawn";
+    trainer.isProfilePublished = false;
+    await trainer.save();
+
+    res.json({
+      message:
+        "Your trainer application has been withdrawn. Your myHRSG account remains active.",
+      trainerProfile: serializeOwnTrainerProfile(trainer),
+    });
+  } catch (error) {
+    console.error("withdrawTrainerApplication error:", error);
+    res.status(500).json({ error: "Failed to withdraw trainer application." });
+  }
+};
+
+// DELETE /api/trainers/account (Protected: isAuth)
+// Permanently deletes TrainerProfile, TrainerEventApplication, TrainerAssignmentApplication, OrganisationMember links, and User account
+export const deleteTrainerAccount = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const trainer = await TrainerProfile.findOne({ userId });
+
+    if (trainer) {
+      await Promise.all([
+        TrainerEventApplication.deleteMany({
+          $or: [{ trainerId: trainer._id }, { userId }],
+        }),
+        TrainerAssignmentApplication.deleteMany({
+          $or: [{ trainerId: trainer._id }, { userId }],
+        }),
+        TrainerProfile.deleteOne({ _id: trainer._id }),
+      ]);
+    } else {
+      await Promise.all([
+        TrainerEventApplication.deleteMany({ userId }),
+        TrainerAssignmentApplication.deleteMany({ userId }),
+      ]);
+    }
+
+    await Promise.all([
+      OrganisationMember.deleteMany({ userId }),
+      User.deleteOne({ _id: userId }),
+    ]);
+
+    res.json({
+      message:
+        "Your myHRSG account and all associated trainer records have been permanently deleted.",
+    });
+  } catch (error) {
+    console.error("deleteTrainerAccount error:", error);
+    res.status(500).json({ error: "Failed to delete myHRSG account." });
   }
 };

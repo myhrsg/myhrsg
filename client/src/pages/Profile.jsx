@@ -18,10 +18,18 @@ import {
   Settings,
   Menu,
   X,
-  Sparkles
+  Sparkles,
+  Pencil,
+  Save,
+  Lock
 } from "lucide-react";
 import { api } from "../services/api.js";
 import SEOHead from "../components/SEOHead.jsx";
+import {
+  validateCompleteProfile,
+  getValidationBannerText,
+  scrollToFirstInvalidField,
+} from "../utils/formValidation.js";
 
 const StatusBadge = ({ status }) => {
   const map = {
@@ -59,7 +67,32 @@ export const Profile = () => {
   const [activeTab, setActiveTab] = useState("Overview");
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [toast, setToast] = useState(null); // { type: 'success' | 'error', message: '' }
-  const [linkedinError, setLinkedinError] = useState("");
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [profileForm, setProfileForm] = useState({
+    name: "",
+    dob: "",
+    company: "",
+    city: "",
+    pincode: "",
+    position: "",
+    linkedin: "",
+  });
+
+  const syncProfileForm = (u) => {
+    if (!u) return;
+    setProfileForm({
+      name: u.name || "",
+      dob: u.dob ? new Date(u.dob).toISOString().split("T")[0] : "",
+      company: u.company || "",
+      city: u.city || "",
+      pincode: u.pincode || "",
+      position: u.position || "",
+      linkedin: u.linkedin || "",
+    });
+    setFieldErrors({});
+  };
 
   const sidebarItems = [
     { icon: LayoutDashboard, label: "Overview" },
@@ -72,13 +105,17 @@ export const Profile = () => {
       try {
         const data = await api.getMe();
         setUser(data.user);
+        syncProfileForm(data.user);
         // Sync localStorage
         localStorage.setItem("user", JSON.stringify(data.user));
       } catch (err) {
         console.error("Failed to fetch user:", err);
         const stored = localStorage.getItem("user");
-        if (stored) setUser(JSON.parse(stored));
-        else navigate("/login");
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          setUser(parsed);
+          syncProfileForm(parsed);
+        } else navigate("/login");
       }
     };
 
@@ -304,9 +341,24 @@ export const Profile = () => {
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   {/* Profile Info */}
                   <div className="bg-white rounded-[2rem] border border-slate-100 shadow-sm p-7">
-                    <h3 className="text-sm font-black text-slate-900 mb-5">
-                      Your Profile
-                    </h3>
+                    <div className="flex items-center justify-between gap-3 mb-5">
+                      <h3 className="text-sm font-black text-slate-900">
+                        Your Profile
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          syncProfileForm(user);
+                          setActiveTab("Settings");
+                          setIsEditingProfile(true);
+                        }}
+                        aria-label="Edit Profile"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-primary hover:text-white hover:border-primary text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+                      >
+                        <Pencil size={13} />
+                        Edit Profile
+                      </button>
+                    </div>
                     <div className="space-y-4">
                       {[
                         { icon: Mail, label: "Email", value: user.email },
@@ -518,15 +570,40 @@ export const Profile = () => {
                 )}
 
                 <div className="bg-white rounded-[2rem] border border-slate-100 shadow-sm overflow-hidden">
-                  <div className="px-8 py-6 border-b border-slate-50 flex justify-between items-center">
+                  <div className="px-8 py-6 border-b border-slate-50 flex flex-wrap justify-between items-center gap-4">
                     <div>
-                      <h3 className="text-lg font-black text-slate-900">
-                        Profile Settings
-                      </h3>
+                      <div className="flex items-center gap-2.5">
+                        <h3 className="text-lg font-black text-slate-900">
+                          Profile Settings
+                        </h3>
+                        {!isEditingProfile && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">
+                            <Lock size={11} />
+                            Locked
+                          </span>
+                        )}
+                      </div>
                       <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">
-                        Manage your professional information
+                        {isEditingProfile
+                          ? "Editing unlocked — update mandatory fields and click Save Changes"
+                          : "Profile fields are locked to prevent accidental edits"}
                       </p>
                     </div>
+
+                    {!isEditingProfile && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          syncProfileForm(user);
+                          setIsEditingProfile(true);
+                        }}
+                        aria-label="Edit Profile"
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-primary text-white text-xs font-bold transition-colors shadow-sm cursor-pointer"
+                      >
+                        <Pencil size={14} />
+                        Edit Profile
+                      </button>
+                    )}
                   </div>
 
                   {/* Missing Info Alert */}
@@ -539,7 +616,7 @@ export const Profile = () => {
                         <p className="text-sm font-black text-red-800">Action Required: Profile Incomplete</p>
                         <p className="text-xs text-red-700/80 font-medium mt-1 leading-relaxed">
                           Your profile is missing some mandatory professional details (including your LinkedIn URL). 
-                          Please fill in the missing fields below to ensure your membership remains active and visible.
+                          Click Edit Profile in the top-right corner to update your details.
                         </p>
                       </div>
                     </div>
@@ -547,83 +624,245 @@ export const Profile = () => {
 
                   <div className="p-8">
                     <form
+                      noValidate
                       onSubmit={async (e) => {
                         e.preventDefault();
-                        const formData = new FormData(e.target);
-                        const data = Object.fromEntries(formData);
-                        const linkedinPattern = /^https?:\/\/(www\.)?linkedin\.com\/in\/.+/;
-                        if (!linkedinPattern.test(data.linkedin)) {
-                          setLinkedinError("Please enter a valid LinkedIn profile URL (e.g. https://linkedin.com/in/username)");
+                        if (!isEditingProfile || savingProfile) return;
+
+                        const errors = validateCompleteProfile(profileForm, {
+                          isMemberRole: user?.role?.toLowerCase() === "member",
+                          requireName: true,
+                        });
+                        if (Object.keys(errors).length > 0) {
+                          setFieldErrors(errors);
+                          scrollToFirstInvalidField(errors, [
+                            "name",
+                            "dob",
+                            "company",
+                            "city",
+                            "pincode",
+                            "position",
+                            "linkedin",
+                          ]);
                           return;
                         }
-                        setLinkedinError("");
+
+                        setFieldErrors({});
+                        setSavingProfile(true);
                         try {
-                          const res = await api.completeProfile(data);
+                          const res = await api.completeProfile(profileForm);
                           setUser(res.user);
                           localStorage.setItem("user", JSON.stringify(res.user));
-                          setToast({ type: 'success', message: 'Profile updated successfully!' });
+                          syncProfileForm(res.user);
+                          setIsEditingProfile(false);
+                          setToast({ type: "success", message: "Profile updated successfully!" });
                         } catch (err) {
-                          setToast({ type: 'error', message: 'Failed to update profile. Please try again.' });
+                          setToast({
+                            type: "error",
+                            message:
+                              err?.response?.data?.error ||
+                              "Failed to update profile. Please try again.",
+                          });
+                        } finally {
+                          setSavingProfile(false);
                         }
                       }}
                       className="space-y-8"
                     >
+                      {isEditingProfile && Object.keys(fieldErrors).length > 0 && (
+                        <div
+                          role="alert"
+                          className="flex items-start gap-2.5 p-4 rounded-2xl bg-red-50 border border-red-300 text-red-700 text-xs font-bold"
+                        >
+                          <AlertCircle size={16} className="shrink-0 mt-0.5 text-red-600" />
+                          <span>{getValidationBannerText(fieldErrors)}</span>
+                        </div>
+                      )}
+
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                        <div className="space-y-2">
-                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2">Full Name</label>
-                          <input name="name" defaultValue={user.name} required className="w-full bg-slate-50 border border-slate-100 rounded-2xl py-4 px-6 text-sm font-bold focus:border-primary outline-none transition-all" />
-                        </div>
-                        <div className="space-y-2">
-                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2">Date of Birth</label>
-                          <input type="date" name="dob" defaultValue={user.dob ? new Date(user.dob).toISOString().split('T')[0] : ""} required className="w-full bg-slate-50 border border-slate-100 rounded-2xl py-4 px-6 text-sm font-bold focus:border-primary outline-none transition-all text-slate-700" />
-                        </div>
-                        <div className="space-y-2">
-                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2">Company</label>
-                          <input name="company" defaultValue={user.company} required className="w-full bg-slate-50 border border-slate-100 rounded-2xl py-4 px-6 text-sm font-bold focus:border-primary outline-none transition-all" />
-                        </div>
-                        <div className="space-y-2">
-                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2">City</label>
-                          <input name="city" defaultValue={user.city} required className="w-full bg-slate-50 border border-slate-100 rounded-2xl py-4 px-6 text-sm font-bold focus:border-primary outline-none transition-all" />
-                        </div>
-                        <div className="space-y-2">
-                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2">Pincode</label>
-                          <input name="pincode" defaultValue={user.pincode} required className="w-full bg-slate-50 border border-slate-100 rounded-2xl py-4 px-6 text-sm font-bold focus:border-primary outline-none transition-all" />
+                        <div className="space-y-2" data-field="name">
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2">
+                            Full Name {isEditingProfile && <span className="text-red-500">*</span>}
+                          </label>
+                          <input
+                            name="name"
+                            autoComplete="name"
+                            disabled={!isEditingProfile}
+                            value={profileForm.name}
+                            onChange={(e) => {
+                              setProfileForm((prev) => ({ ...prev, name: e.target.value }));
+                              if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                            }}
+                            className={`w-full bg-slate-50 border ${
+                              fieldErrors.name ? "border-red-500" : "border-slate-100 focus:border-primary"
+                            } rounded-2xl py-4 px-6 text-sm font-bold outline-none transition-all disabled:bg-slate-100/70 disabled:text-slate-600 disabled:cursor-not-allowed`}
+                          />
+                          {fieldErrors.name && (
+                            <p className="text-[11px] font-bold text-red-600 pl-2">{fieldErrors.name}</p>
+                          )}
                         </div>
 
-                        <div className="space-y-2">
-                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2">Position / Role</label>
-                          <input name="position" defaultValue={user.position} placeholder="e.g. HR Manager" className="w-full bg-slate-50 border border-slate-100 rounded-2xl py-4 px-6 text-sm font-bold focus:border-primary outline-none transition-all" />
+                        <div className="space-y-2" data-field="dob">
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2">
+                            Date of Birth {isEditingProfile && <span className="text-red-500">*</span>}
+                          </label>
+                          <input
+                            type="date"
+                            name="dob"
+                            autoComplete="bday"
+                            disabled={!isEditingProfile}
+                            value={profileForm.dob}
+                            onChange={(e) => {
+                              setProfileForm((prev) => ({ ...prev, dob: e.target.value }));
+                              if (fieldErrors.dob) setFieldErrors((prev) => ({ ...prev, dob: undefined }));
+                            }}
+                            className={`w-full bg-slate-50 border ${
+                              fieldErrors.dob ? "border-red-500" : "border-slate-100 focus:border-primary"
+                            } rounded-2xl py-4 px-6 text-sm font-bold outline-none transition-all text-slate-700 disabled:bg-slate-100/70 disabled:text-slate-600 disabled:cursor-not-allowed`}
+                          />
+                          {fieldErrors.dob && (
+                            <p className="text-[11px] font-bold text-red-600 pl-2">{fieldErrors.dob}</p>
+                          )}
                         </div>
-                        <div className="space-y-2">
-                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2">LinkedIn URL</label>
+
+                        <div className="space-y-2" data-field="company">
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2">
+                            Company {isEditingProfile && <span className="text-red-500">*</span>}
+                          </label>
+                          <input
+                            name="company"
+                            autoComplete="organization"
+                            disabled={!isEditingProfile}
+                            value={profileForm.company}
+                            onChange={(e) => {
+                              setProfileForm((prev) => ({ ...prev, company: e.target.value }));
+                              if (fieldErrors.company) setFieldErrors((prev) => ({ ...prev, company: undefined }));
+                            }}
+                            className={`w-full bg-slate-50 border ${
+                              fieldErrors.company ? "border-red-500" : "border-slate-100 focus:border-primary"
+                            } rounded-2xl py-4 px-6 text-sm font-bold outline-none transition-all disabled:bg-slate-100/70 disabled:text-slate-600 disabled:cursor-not-allowed`}
+                          />
+                          {fieldErrors.company && (
+                            <p className="text-[11px] font-bold text-red-600 pl-2">{fieldErrors.company}</p>
+                          )}
+                        </div>
+
+                        <div className="space-y-2" data-field="city">
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2">
+                            City {isEditingProfile && <span className="text-red-500">*</span>}
+                          </label>
+                          <input
+                            name="city"
+                            autoComplete="address-level2"
+                            disabled={!isEditingProfile}
+                            value={profileForm.city}
+                            onChange={(e) => {
+                              setProfileForm((prev) => ({ ...prev, city: e.target.value }));
+                              if (fieldErrors.city) setFieldErrors((prev) => ({ ...prev, city: undefined }));
+                            }}
+                            className={`w-full bg-slate-50 border ${
+                              fieldErrors.city ? "border-red-500" : "border-slate-100 focus:border-primary"
+                            } rounded-2xl py-4 px-6 text-sm font-bold outline-none transition-all disabled:bg-slate-100/70 disabled:text-slate-600 disabled:cursor-not-allowed`}
+                          />
+                          {fieldErrors.city && (
+                            <p className="text-[11px] font-bold text-red-600 pl-2">{fieldErrors.city}</p>
+                          )}
+                        </div>
+
+                        <div className="space-y-2" data-field="pincode">
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2">
+                            Pincode {isEditingProfile && <span className="text-red-500">*</span>}
+                          </label>
+                          <input
+                            name="pincode"
+                            autoComplete="postal-code"
+                            disabled={!isEditingProfile}
+                            value={profileForm.pincode}
+                            onChange={(e) => {
+                              setProfileForm((prev) => ({ ...prev, pincode: e.target.value }));
+                              if (fieldErrors.pincode) setFieldErrors((prev) => ({ ...prev, pincode: undefined }));
+                            }}
+                            className={`w-full bg-slate-50 border ${
+                              fieldErrors.pincode ? "border-red-500" : "border-slate-100 focus:border-primary"
+                            } rounded-2xl py-4 px-6 text-sm font-bold outline-none transition-all disabled:bg-slate-100/70 disabled:text-slate-600 disabled:cursor-not-allowed`}
+                          />
+                          {fieldErrors.pincode && (
+                            <p className="text-[11px] font-bold text-red-600 pl-2">{fieldErrors.pincode}</p>
+                          )}
+                        </div>
+
+                        <div className="space-y-2" data-field="position">
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2">
+                            Position / Role {isEditingProfile && <span className="text-red-500">*</span>}
+                          </label>
+                          <input
+                            name="position"
+                            autoComplete="organization-title"
+                            disabled={!isEditingProfile}
+                            value={profileForm.position}
+                            onChange={(e) => {
+                              setProfileForm((prev) => ({ ...prev, position: e.target.value }));
+                              if (fieldErrors.position) setFieldErrors((prev) => ({ ...prev, position: undefined }));
+                            }}
+                            placeholder="e.g. HR Manager"
+                            className={`w-full bg-slate-50 border ${
+                              fieldErrors.position ? "border-red-500" : "border-slate-100 focus:border-primary"
+                            } rounded-2xl py-4 px-6 text-sm font-bold outline-none transition-all disabled:bg-slate-100/70 disabled:text-slate-600 disabled:cursor-not-allowed`}
+                          />
+                          {fieldErrors.position && (
+                            <p className="text-[11px] font-bold text-red-600 pl-2">{fieldErrors.position}</p>
+                          )}
+                        </div>
+
+                        <div className="space-y-2 md:col-span-2" data-field="linkedin">
+                          <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2">
+                            LinkedIn URL {isEditingProfile && <span className="text-red-500">*</span>}
+                          </label>
                           <input
                             name="linkedin"
-                            defaultValue={user.linkedin}
-                            required
+                            autoComplete="url"
+                            disabled={!isEditingProfile}
+                            value={profileForm.linkedin}
                             onChange={(e) => {
-                              if (e.target.value && !/^https?:\/\/(www\.)?linkedin\.com\/in\/.+/.test(e.target.value)) {
-                                setLinkedinError("Please enter a valid LinkedIn profile URL (e.g. https://linkedin.com/in/username)");
-                              } else {
-                                setLinkedinError("");
-                              }
+                              setProfileForm((prev) => ({ ...prev, linkedin: e.target.value }));
+                              if (fieldErrors.linkedin) setFieldErrors((prev) => ({ ...prev, linkedin: undefined }));
                             }}
                             placeholder="https://linkedin.com/in/..."
-                            className={`w-full bg-slate-50 border ${linkedinError ? 'border-red-300 focus:border-red-400' : 'border-slate-100 focus:border-primary'} rounded-2xl py-4 px-6 text-sm font-bold outline-none transition-all`}
+                            className={`w-full bg-slate-50 border ${
+                              fieldErrors.linkedin ? "border-red-500" : "border-slate-100 focus:border-primary"
+                            } rounded-2xl py-4 px-6 text-sm font-bold outline-none transition-all disabled:bg-slate-100/70 disabled:text-slate-600 disabled:cursor-not-allowed`}
                           />
-                          {linkedinError && (
-                            <p className="mt-1 text-[11px] font-bold text-red-500 pl-2">{linkedinError}</p>
+                          {fieldErrors.linkedin && (
+                            <p className="mt-1 text-[11px] font-bold text-red-600 pl-2">
+                              {fieldErrors.linkedin}
+                            </p>
                           )}
                         </div>
                       </div>
 
-                      <div className="pt-4">
-                        <button
-                          type="submit"
-                          className="w-full md:w-auto bg-primary text-white px-10 py-4 rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-primary/20 hover:bg-primary-dark transition-all"
-                        >
-                          Save Changes
-                        </button>
-                      </div>
+                      {isEditingProfile && (
+                        <div className="pt-4 flex flex-wrap items-center gap-3">
+                          <button
+                            type="submit"
+                            disabled={savingProfile}
+                            className="inline-flex items-center gap-2 bg-primary text-white px-8 py-4 rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-primary/20 hover:bg-primary-dark transition-all disabled:opacity-60 cursor-pointer"
+                          >
+                            <Save size={15} />
+                            {savingProfile ? "Saving..." : "Save Changes"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={savingProfile}
+                            onClick={() => {
+                              syncProfileForm(user);
+                              setIsEditingProfile(false);
+                            }}
+                            className="px-6 py-4 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs uppercase tracking-widest transition-all cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      )}
                     </form>
                   </div>
                 </div>

@@ -19,6 +19,7 @@ import {
   Upload,
   Lock,
   Info,
+  Pencil,
 } from "lucide-react";
 import { api } from "../../services/api.js";
 
@@ -65,6 +66,8 @@ const MyOrganisation = () => {
     achievements: "",
   });
   const [profileSaving, setProfileSaving] = useState(false);
+  const [isEditingOrg, setIsEditingOrg] = useState(false);
+  const [orgFieldErrors, setOrgFieldErrors] = useState({});
   const [logoUploading, setLogoUploading] = useState(false);
   const [profileFeedback, setProfileFeedback] = useState({
     type: "",
@@ -127,8 +130,27 @@ const MyOrganisation = () => {
     loadRepresentatives();
   }, [loadRepresentatives]);
 
+  const resetOrgForm = () => {
+    if (organisation) {
+      setFormData({
+        name: organisation.name || "",
+        website: organisation.website || "",
+        logoUrl: organisation.logoUrl || "",
+        description: organisation.description || "",
+        hrInitiatives: organisation.hrInitiatives || "",
+        achievements: organisation.achievements || "",
+      });
+    }
+    setOrgFieldErrors({});
+  };
+
   const handleProfileSave = async (action) => {
-    if (!isCorpAdmin) return;
+    if (!isCorpAdmin || !isEditingOrg || profileSaving) return;
+    if (!String(formData.name || "").trim()) {
+      setOrgFieldErrors({ name: "Company Name is required." });
+      return;
+    }
+    setOrgFieldErrors({});
     setProfileSaving(true);
     setProfileFeedback({ type: "", message: "" });
     try {
@@ -140,6 +162,7 @@ const MyOrganisation = () => {
         type: "success",
         message: res.message,
       });
+      setIsEditingOrg(false);
       await refreshDashboard();
     } catch (err) {
       setProfileFeedback({
@@ -260,19 +283,42 @@ const MyOrganisation = () => {
       <section className="bg-white rounded-[2rem] p-7 sm:p-10 border border-slate-100 shadow-sm space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-6">
           <div>
-            <h2 className="text-xl sm:text-2xl font-serif font-bold text-slate-900">
-              Company Profile
-            </h2>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h2 className="text-xl sm:text-2xl font-serif font-bold text-slate-900">
+                Company Profile
+              </h2>
+              <span
+                className={`px-3 py-1 rounded-full text-xs font-bold border ${profileStatusMeta.className}`}
+              >
+                Status: {profileStatusMeta.label}
+              </span>
+              {!isEditingOrg && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">
+                  <Lock size={11} />
+                  Locked
+                </span>
+              )}
+            </div>
             <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1">
               Changes submitted for review are moderated by the myHRSG admin
               team before public listing.
             </p>
           </div>
-          <span
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold border ${profileStatusMeta.className}`}
-          >
-            Status: {profileStatusMeta.label}
-          </span>
+          {isCorpAdmin && !isEditingOrg && (
+            <button
+              type="button"
+              onClick={() => {
+                resetOrgForm();
+                setProfileFeedback({ type: "", message: "" });
+                setIsEditingOrg(true);
+              }}
+              aria-label="Edit Profile"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-primary text-white text-xs font-bold transition-colors shadow-sm cursor-pointer"
+            >
+              <Pencil size={14} />
+              Edit Profile
+            </button>
+          )}
         </div>
 
         {organisation?.profileReviewNotes &&
@@ -304,18 +350,27 @@ const MyOrganisation = () => {
               htmlFor="orgName"
               className="text-[10px] font-black uppercase tracking-widest text-slate-500 pl-1"
             >
-              Company Name
+              Company Name {isEditingOrg && <span className="text-red-500">*</span>}
             </label>
             <input
               id="orgName"
               type="text"
-              disabled={!isCorpAdmin}
+              autoComplete="organization"
+              disabled={!isCorpAdmin || !isEditingOrg}
               value={formData.name}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, name: e.target.value }))
-              }
-              className="w-full px-4 py-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-900 focus:border-primary focus:bg-white outline-none disabled:opacity-70"
+              onChange={(e) => {
+                setFormData((prev) => ({ ...prev, name: e.target.value }));
+                if (orgFieldErrors.name) setOrgFieldErrors({});
+              }}
+              className={`w-full px-4 py-3.5 rounded-xl bg-slate-50 border ${
+                orgFieldErrors.name ? "border-red-500" : "border-slate-200 focus:border-primary"
+              } text-sm font-semibold text-slate-900 focus:bg-white outline-none disabled:bg-slate-100/70 disabled:text-slate-600 disabled:cursor-not-allowed`}
             />
+            {orgFieldErrors.name && (
+              <p className="text-xs font-semibold text-red-600 pl-1">
+                {orgFieldErrors.name}
+              </p>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -328,13 +383,14 @@ const MyOrganisation = () => {
             <input
               id="orgWebsite"
               type="url"
-              disabled={!isCorpAdmin}
+              autoComplete="url"
+              disabled={!isCorpAdmin || !isEditingOrg}
               value={formData.website}
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, website: e.target.value }))
               }
               placeholder="https://company.com"
-              className="w-full px-4 py-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-900 focus:border-primary focus:bg-white outline-none disabled:opacity-70"
+              className="w-full px-4 py-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-900 focus:border-primary focus:bg-white outline-none disabled:bg-slate-100/70 disabled:text-slate-600 disabled:cursor-not-allowed"
             />
           </div>
         </div>
@@ -360,15 +416,15 @@ const MyOrganisation = () => {
             <input
               id="orgLogo"
               type="url"
-              disabled={!isCorpAdmin}
+              disabled={!isCorpAdmin || !isEditingOrg}
               value={formData.logoUrl}
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, logoUrl: e.target.value }))
               }
               placeholder="https://..."
-              className="flex-1 px-4 py-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-900 focus:border-primary focus:bg-white outline-none disabled:opacity-70"
+              className="flex-1 px-4 py-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-900 focus:border-primary focus:bg-white outline-none disabled:bg-slate-100/70 disabled:text-slate-600 disabled:cursor-not-allowed"
             />
-            {isCorpAdmin && (
+            {isCorpAdmin && isEditingOrg && (
               <>
                 <input
                   ref={logoFileInputRef}
@@ -405,13 +461,13 @@ const MyOrganisation = () => {
           <textarea
             id="orgDesc"
             rows={3}
-            disabled={!isCorpAdmin}
+            disabled={!isCorpAdmin || !isEditingOrg}
             value={formData.description}
             onChange={(e) =>
               setFormData((prev) => ({ ...prev, description: e.target.value }))
             }
             placeholder="Describe your organisation, culture, and industry focus..."
-            className="w-full px-4 py-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-900 focus:border-primary focus:bg-white outline-none resize-none disabled:opacity-70"
+            className="w-full px-4 py-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-900 focus:border-primary focus:bg-white outline-none resize-none disabled:bg-slate-100/70 disabled:text-slate-600 disabled:cursor-not-allowed"
           />
         </div>
 
@@ -426,7 +482,7 @@ const MyOrganisation = () => {
             <textarea
               id="orgInitiatives"
               rows={3}
-              disabled={!isCorpAdmin}
+              disabled={!isCorpAdmin || !isEditingOrg}
               value={formData.hrInitiatives}
               onChange={(e) =>
                 setFormData((prev) => ({
@@ -435,7 +491,7 @@ const MyOrganisation = () => {
                 }))
               }
               placeholder="Key L&D, DEI, wellness, or talent programs..."
-              className="w-full px-4 py-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-900 focus:border-primary focus:bg-white outline-none resize-none disabled:opacity-70"
+              className="w-full px-4 py-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-900 focus:border-primary focus:bg-white outline-none resize-none disabled:bg-slate-100/70 disabled:text-slate-600 disabled:cursor-not-allowed"
             />
           </div>
 
@@ -449,7 +505,7 @@ const MyOrganisation = () => {
             <textarea
               id="orgAchievements"
               rows={3}
-              disabled={!isCorpAdmin}
+              disabled={!isCorpAdmin || !isEditingOrg}
               value={formData.achievements}
               onChange={(e) =>
                 setFormData((prev) => ({
@@ -458,7 +514,7 @@ const MyOrganisation = () => {
                 }))
               }
               placeholder="Notable HR awards, milestones, or employer certifications..."
-              className="w-full px-4 py-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-900 focus:border-primary focus:bg-white outline-none resize-none disabled:opacity-70"
+              className="w-full px-4 py-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-900 focus:border-primary focus:bg-white outline-none resize-none disabled:bg-slate-100/70 disabled:text-slate-600 disabled:cursor-not-allowed"
             />
           </div>
         </div>
@@ -490,8 +546,19 @@ const MyOrganisation = () => {
             Preview Public Card
           </button>
 
-          {isCorpAdmin && (
+          {isCorpAdmin && isEditingOrg && (
             <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                disabled={profileSaving}
+                onClick={() => {
+                  resetOrgForm();
+                  setIsEditingOrg(false);
+                }}
+                className="px-5 py-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
               <button
                 type="button"
                 disabled={profileSaving}

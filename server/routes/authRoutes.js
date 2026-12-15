@@ -8,7 +8,9 @@ const router = Router();
 router.get("/linkedin", (req, res) => {
   const csrf = Math.random().toString(36).substring(7);
   const rawRole = req.query.role;
-  const loginIntent = ["admin", "trainer"].includes(rawRole) ? rawRole : "member";
+  const loginIntent = ["admin", "trainer", "corporate"].includes(rawRole)
+    ? rawRole
+    : "member";
   const role = loginIntent === "admin" ? "admin" : "member";
   const state = Buffer.from(JSON.stringify({ csrf, role, loginIntent })).toString("base64");
 
@@ -39,7 +41,7 @@ router.get("/linkedin/callback", async (req, res) => {
     let loginIntent = "member";
     try {
       const decoded = JSON.parse(Buffer.from(state, "base64").toString("utf8"));
-      loginIntent = ["admin", "trainer"].includes(decoded.loginIntent)
+      loginIntent = ["admin", "trainer", "corporate"].includes(decoded.loginIntent)
         ? decoded.loginIntent
         : decoded.role === "admin"
         ? "admin"
@@ -101,7 +103,9 @@ router.get("/linkedin/callback", async (req, res) => {
 router.get("/google", (req, res) => {
   const csrf = Math.random().toString(36).substring(7);
   const rawRole = req.query.role;
-  const loginIntent = ["admin", "trainer"].includes(rawRole) ? rawRole : "member";
+  const loginIntent = ["admin", "trainer", "corporate"].includes(rawRole)
+    ? rawRole
+    : "member";
   const role = loginIntent === "admin" ? "admin" : "member";
   const state = Buffer.from(JSON.stringify({ csrf, role, loginIntent })).toString("base64");
 
@@ -134,7 +138,7 @@ router.get("/google/callback", async (req, res) => {
     let loginIntent = "member";
     try {
       const decoded = JSON.parse(Buffer.from(state, "base64").toString("utf8"));
-      loginIntent = ["admin", "trainer"].includes(decoded.loginIntent)
+      loginIntent = ["admin", "trainer", "corporate"].includes(decoded.loginIntent)
         ? decoded.loginIntent
         : decoded.role === "admin"
         ? "admin"

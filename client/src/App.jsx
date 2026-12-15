@@ -33,15 +33,18 @@ import { VerifyOTP } from "./pages/VerifyOTP.jsx";
 import Articles from "./pages/Articles.jsx";
 import Blog from "./pages/Blog.jsx";
 import PrivacyPolicy from "./pages/PrivacyPolicy.jsx";
+import DPDPLegalPage from "./pages/legal/DPDPLegalPage.jsx";
 import CorporateMembership from "./pages/CorporateMembership.jsx";
 import CorporateLayout from "./pages/corporate/CorporateLayout.jsx";
 import CorporateHome from "./pages/corporate/CorporateHome.jsx";
-import PillarDetail from "./pages/corporate/PillarDetail.jsx";
 import MyMembership from "./pages/corporate/MyMembership.jsx";
 import MyOrganisation from "./pages/corporate/MyOrganisation.jsx";
 import MyActivity from "./pages/corporate/MyActivity.jsx";
-import ExploreOpportunities from "./pages/corporate/ExploreOpportunities.jsx";
 import CorporateTrainers from "./pages/corporate/CorporateTrainers.jsx";
+import CorporateDirectory from "./pages/corporate/CorporateDirectory.jsx";
+import CorporateBecomeSpeaker from "./pages/corporate/CorporateBecomeSpeaker.jsx";
+import CorporateNetworking from "./pages/corporate/CorporateNetworking.jsx";
+import CorporateBecomeTrainer from "./pages/corporate/CorporateBecomeTrainer.jsx";
 import TrainerMembership from "./pages/TrainerMembership.jsx";
 import ExploreTrainers from "./pages/ExploreTrainers.jsx";
 import HireATrainer from "./pages/HireATrainer.jsx";
@@ -50,10 +53,9 @@ import TrainerLayout from "./pages/trainer/TrainerLayout.jsx";
 import TrainerDashboard from "./pages/trainer/TrainerDashboard.jsx";
 import TrainerProfileEditor from "./pages/trainer/TrainerProfileEditor.jsx";
 import TrainerSpeaking from "./pages/trainer/TrainerSpeaking.jsx";
-import TrainerKnowledgeHub from "./pages/trainer/TrainerKnowledgeHub.jsx";
 import TrainerNetwork from "./pages/trainer/TrainerNetwork.jsx";
 import TrainerOpportunities from "./pages/trainer/TrainerOpportunities.jsx";
-import TrainerDirectoryPage from "./pages/trainer/TrainerDirectoryPage.jsx";
+import TrainerSettings from "./pages/trainer/TrainerSettings.jsx";
 import SEOHead from "./components/SEOHead.jsx";
 import { hasCorporateMembership, hasIndividualAccess, hasTrainerProfile } from "./utils/authRedirect.js";
 
@@ -79,6 +81,7 @@ const WaitlistGate = ({ children }) => {
         "/complete-profile",
         "/waitlist",
         "/privacy-policy",
+        "/legal/",
         "/corporate-membership",
         "/corporate/",
         "/trainer-membership",
@@ -169,12 +172,16 @@ const AppContent = () => {
             <Route path="/corporate" element={<CorporateLayout />}>
               <Route index element={<Navigate to="/corporate/dashboard" replace />} />
               <Route path="dashboard" element={<CorporateHome />} />
+              <Route path="trainers" element={<CorporateTrainers />} />
+              <Route path="directory" element={<CorporateDirectory />} />
+              <Route path="become-speaker" element={<CorporateBecomeSpeaker />} />
+              <Route path="networking" element={<CorporateNetworking />} />
+              <Route path="become-trainer" element={<CorporateBecomeTrainer />} />
               <Route path="membership" element={<MyMembership />} />
               <Route path="organisation" element={<MyOrganisation />} />
-              <Route path="pillars/:pillarSlug" element={<PillarDetail />} />
               <Route path="activity" element={<MyActivity />} />
-              <Route path="opportunities" element={<ExploreOpportunities />} />
-              <Route path="trainers" element={<CorporateTrainers />} />
+              <Route path="pillars/*" element={<Navigate to="/corporate/dashboard" replace />} />
+              <Route path="opportunities" element={<Navigate to="/corporate/dashboard" replace />} />
               <Route path="*" element={<Navigate to="/corporate/dashboard" replace />} />
             </Route>
           </Routes>
@@ -196,13 +203,14 @@ const AppContent = () => {
               <Route path="application-status" element={<TrainerDashboard />} />
               <Route path="profile" element={<TrainerProfileEditor />} />
               <Route path="speaking" element={<TrainerSpeaking />} />
-              <Route path="knowledge-hub" element={<TrainerKnowledgeHub />} />
               <Route path="network" element={<TrainerNetwork />} />
-              <Route path="trainers" element={<TrainerDirectoryPage />} />
               <Route
                 path="opportunities"
                 element={<TrainerOpportunities />}
               />
+              <Route path="settings" element={<TrainerSettings />} />
+              <Route path="knowledge-hub" element={<Navigate to="/trainer/dashboard" replace />} />
+              <Route path="trainers" element={<Navigate to="/trainer/dashboard" replace />} />
               <Route path="*" element={<Navigate to="/trainer/dashboard" replace />} />
             </Route>
           </Routes>
@@ -233,6 +241,30 @@ const AppContent = () => {
               <Route path="/hire-a-trainer" element={<HireATrainer />} />
               <Route path="/trainer/onboarding" element={<TrainerOnboarding />} />
               <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+              <Route
+                path="/legal/trainer-privacy-notice"
+                element={<DPDPLegalPage slug="trainer-privacy-notice" />}
+              />
+              <Route
+                path="/legal/trainer-public-profile"
+                element={<DPDPLegalPage slug="trainer-public-profile" />}
+              />
+              <Route
+                path="/legal/trainer-marketing-consent"
+                element={<DPDPLegalPage slug="trainer-marketing-consent" />}
+              />
+              <Route
+                path="/legal/corporate-privacy-notice"
+                element={<DPDPLegalPage slug="corporate-privacy-notice" />}
+              />
+              <Route
+                path="/legal/corporate-public-profile"
+                element={<DPDPLegalPage slug="corporate-public-profile" />}
+              />
+              <Route
+                path="/legal/corporate-marketing-consent"
+                element={<DPDPLegalPage slug="corporate-marketing-consent" />}
+              />
               <Route path="/login" element={<Login />} />
               <Route path="/complete-profile" element={<CompleteProfile />} />
               <Route path="/profile" element={<Profile />} />

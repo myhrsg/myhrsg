@@ -8,6 +8,7 @@ import {
   ArrowRight,
   Loader2,
   GraduationCap,
+  Building2,
 } from "lucide-react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { API_URL } from "../config.js";
@@ -19,19 +20,27 @@ import {
 
 const ROLE_OPTIONS = [
   { id: "member", label: "Member", icon: User },
+  { id: "corporate", label: "Corporate", icon: Building2 },
   { id: "trainer", label: "Trainer", icon: GraduationCap },
-  { id: "admin", label: "Admin", icon: ShieldCheck },
 ];
+
+const VALID_ROLES = ["member", "corporate", "trainer", "admin"];
+
+const ROLE_BUTTON_LABELS = {
+  member: "Member",
+  corporate: "Corporate Member",
+  trainer: "Trainer",
+  admin: "Admin",
+};
 
 const Login = () => {
   const [searchParams] = useSearchParams();
   const initialRoleParam = searchParams.get("role");
   const [role, setRole] = useState(
-    ["member", "trainer", "admin"].includes(initialRoleParam)
-      ? initialRoleParam
-      : "member"
+    VALID_ROLES.includes(initialRoleParam) ? initialRoleParam : "member"
   );
   const [authMode, setAuthMode] = useState("social"); // "social" or "manual"
+  const [isNewAccount, setIsNewAccount] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [formError, setFormError] = useState("");
 
@@ -47,7 +56,7 @@ const Login = () => {
 
   useEffect(() => {
     const paramRole = searchParams.get("role");
-    if (["member", "trainer", "admin"].includes(paramRole)) {
+    if (VALID_ROLES.includes(paramRole)) {
       setRole(paramRole);
     }
   }, [searchParams]);
@@ -77,9 +86,18 @@ const Login = () => {
 
   const handleManualAuth = async (e) => {
     e.preventDefault();
+    if (isLoading) return;
     setFormError("");
+
+    const cleanEmail = String(formData.email || "").trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setFormError("Please enter a valid email address.");
+      return;
+    }
+
+    const cleanLinkedin = String(formData.linkedin || "").trim();
     const linkedinPattern = /^https?:\/\/(www\.)?linkedin\.com\/in\/.+/;
-    if (!linkedinPattern.test(formData.linkedin)) {
+    if (isNewAccount && cleanLinkedin && !linkedinPattern.test(cleanLinkedin)) {
       setLinkedinError("Please enter a valid LinkedIn profile URL (e.g. https://linkedin.com/in/username)");
       return;
     }
@@ -91,7 +109,9 @@ const Login = () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...formData,
+          email: cleanEmail,
+          name: isNewAccount ? formData.name.trim() : "",
+          linkedin: isNewAccount ? cleanLinkedin : "",
           role: role === "admin" ? "admin" : "member",
           loginIntent: role,
         }),
@@ -130,27 +150,45 @@ const Login = () => {
             Welcome to myHRSG
           </h1>
           <p className="text-slate-500 text-sm font-medium mb-8 leading-relaxed">
-            Select your role and sign in
+            {role === "admin"
+              ? "Administrator portal sign-in"
+              : "Select your account type and sign in"}
           </p>
 
-          {/* 3-Option Role Selector */}
-          <div className="grid grid-cols-3 p-1.5 bg-slate-100 rounded-2xl mb-6 gap-1">
-            {ROLE_OPTIONS.map(({ id, label, icon: Icon }) => (
+          {/* 3-Option Role Selector (Admin accessed via Footer link) */}
+          {role === "admin" ? (
+            <div className="mb-6 flex items-center justify-between bg-slate-900 text-white px-4 py-3 rounded-2xl">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider">
+                <ShieldCheck size={16} className="text-sky-400" />
+                <span>Admin Sign-In</span>
+              </div>
               <button
-                key={id}
                 type="button"
-                onClick={() => setRole(id)}
-                className={`flex items-center justify-center gap-1.5 py-3 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                  role === id
-                    ? "bg-white text-[#0A66C2] shadow-sm"
-                    : "text-slate-500 hover:text-slate-700"
-                }`}
+                onClick={() => setRole("member")}
+                className="text-xs font-semibold text-slate-300 hover:text-white underline underline-offset-2"
               >
-                <Icon size={15} />
-                <span>{label}</span>
+                Switch to Member
               </button>
-            ))}
-          </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 p-1.5 bg-slate-100 rounded-2xl mb-6 gap-1">
+              {ROLE_OPTIONS.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setRole(id)}
+                  className={`flex items-center justify-center gap-1.5 py-3 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                    role === id
+                      ? "bg-white text-[#0A66C2] shadow-sm"
+                      : "text-slate-500 hover:text-slate-700"
+                  }`}
+                >
+                  <Icon size={15} />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Context hint — changes with role */}
           <AnimatePresence mode="wait">
@@ -162,10 +200,12 @@ const Login = () => {
               className="text-[11px] text-slate-400 font-medium text-center leading-relaxed mb-6 px-1"
             >
               {role === "admin"
-                ? "Admins get access to the management dashboard to approve members."
+                ? "Restricted portal for myHRSG administrators to manage members, corporate partners, and trainers."
+                : role === "corporate"
+                ? "Sign in with your registered corporate representative email, LinkedIn, or Google to access your Corporate Dashboard."
                 : role === "trainer"
-                ? "Sign in or apply to join the myHRSG Corporate Trainers Network. Requires LinkedIn profile, city, pincode & profile photo."
-                : "Individual HR professionals & Corporate Member accounts."}
+                ? "Returning trainers sign in directly with Email, LinkedIn, or Google. New trainers will complete onboarding after verification."
+                : "Individual HR professionals — sign in or apply for myHRSG community membership."}
             </motion.p>
           </AnimatePresence>
 
@@ -191,13 +231,7 @@ const Login = () => {
                 >
                   <Linkedin size={20} className="shrink-0" />
                   <span>
-                    Continue as{" "}
-                    {role === "admin"
-                      ? "Admin"
-                      : role === "trainer"
-                      ? "Trainer"
-                      : "Member"}{" "}
-                    with LinkedIn
+                    Continue as {ROLE_BUTTON_LABELS[role] || "Member"} with LinkedIn
                   </span>
                 </button>
 
@@ -224,13 +258,7 @@ const Login = () => {
                     />
                   </svg>
                   <span>
-                    Continue as{" "}
-                    {role === "admin"
-                      ? "Admin"
-                      : role === "trainer"
-                      ? "Trainer"
-                      : "Member"}{" "}
-                    with Google
+                    Continue as {ROLE_BUTTON_LABELS[role] || "Member"} with Google
                   </span>
                 </button>
 
@@ -262,61 +290,97 @@ const Login = () => {
               >
                 <div>
                   <label className="text-xs font-bold text-slate-500 uppercase tracking-widest pl-1">
-                    Full Name
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.name}
-                    onChange={(e) =>
-                      setFormData({ ...formData, name: e.target.value })
-                    }
-                    placeholder="John Doe"
-                    className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all placeholder:text-slate-400 font-medium"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-widest pl-1">
-                    LinkedIn URL
-                  </label>
-                  <input
-                    type="url"
-                    required
-                    value={formData.linkedin}
-                    onChange={(e) => {
-                      setFormData({ ...formData, linkedin: e.target.value });
-                      if (e.target.value && !/^https?:\/\/(www\.)?linkedin\.com\/in\/.+/.test(e.target.value)) {
-                        setLinkedinError("Please enter a valid LinkedIn profile URL (e.g. https://linkedin.com/in/username)");
-                      } else {
-                        setLinkedinError("");
-                      }
-                    }}
-                    placeholder="https://linkedin.com/in/username"
-                    className={`w-full mt-1 px-4 py-3 bg-slate-50 border ${linkedinError ? 'border-red-300 focus:border-red-400 focus:ring-red-100' : 'border-slate-200 focus:border-primary focus:ring-primary/20'} rounded-xl text-sm focus:ring-2 outline-none transition-all placeholder:text-slate-400 font-medium`}
-                  />
-                  {linkedinError && (
-                    <p className="mt-1.5 text-[11px] font-bold text-red-500 pl-1">{linkedinError}</p>
-                  )}
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-widest pl-1">
-                    Email Address
+                    Email Address <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="email"
+                    name="email"
+                    autoComplete="email"
                     required
                     value={formData.email}
                     onChange={(e) =>
                       setFormData({ ...formData, email: e.target.value })
                     }
-                    placeholder="Must match your LinkedIn email"
+                    placeholder="you@company.com"
                     className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all placeholder:text-slate-400 font-medium"
                   />
-                  <p className="mt-1 text-[10px] text-slate-400 pl-1">
-                    * Email should be the same as your LinkedIn account email.
+                  <p className="mt-1 text-[11px] text-slate-400 pl-1">
+                    We&apos;ll send a 6-digit verification code to sign you in.
                   </p>
                 </div>
+
+                {role !== "admin" && (
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setIsNewAccount((prev) => !prev)}
+                      className="text-xs font-semibold text-[#0A66C2] hover:underline pl-1"
+                    >
+                      {isNewAccount
+                        ? "− Hide optional name & LinkedIn details"
+                        : "+ New to myHRSG? Add Name & LinkedIn URL"}
+                    </button>
+                  </div>
+                )}
+
+                {isNewAccount && role !== "admin" && (
+                  <div className="space-y-3 pt-1">
+                    <div>
+                      <label className="text-xs font-bold text-slate-500 uppercase tracking-widest pl-1">
+                        Full Name
+                      </label>
+                      <input
+                        type="text"
+                        name="name"
+                        autoComplete="name"
+                        value={formData.name}
+                        onChange={(e) =>
+                          setFormData({ ...formData, name: e.target.value })
+                        }
+                        placeholder="John Doe"
+                        className="w-full mt-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all placeholder:text-slate-400 font-medium"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-bold text-slate-500 uppercase tracking-widest pl-1">
+                        LinkedIn URL
+                      </label>
+                      <input
+                        type="url"
+                        name="linkedin"
+                        autoComplete="url"
+                        value={formData.linkedin}
+                        onChange={(e) => {
+                          setFormData({ ...formData, linkedin: e.target.value });
+                          if (
+                            e.target.value &&
+                            !/^https?:\/\/(www\.)?linkedin\.com\/in\/.+/.test(
+                              e.target.value
+                            )
+                          ) {
+                            setLinkedinError(
+                              "Please enter a valid LinkedIn profile URL (e.g. https://linkedin.com/in/username)"
+                            );
+                          } else {
+                            setLinkedinError("");
+                          }
+                        }}
+                        placeholder="https://linkedin.com/in/username"
+                        className={`w-full mt-1 px-4 py-3 bg-slate-50 border ${
+                          linkedinError
+                            ? "border-red-400 focus:border-red-500 focus:ring-red-100"
+                            : "border-slate-200 focus:border-primary focus:ring-primary/20"
+                        } rounded-xl text-sm focus:ring-2 outline-none transition-all placeholder:text-slate-400 font-medium`}
+                      />
+                      {linkedinError && (
+                        <p className="mt-1.5 text-[11px] font-bold text-red-500 pl-1">
+                          {linkedinError}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 <div className="pt-2">
                   <button

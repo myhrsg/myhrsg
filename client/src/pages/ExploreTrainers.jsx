@@ -26,6 +26,7 @@ import {
 import {
   DELIVERY_MODES,
   getBadgeMeta,
+  getTrainerExperienceSummary,
   TRAINER_POSITIONING,
   TRAINER_SPECIALIZATIONS,
 } from "../config/trainerNetworkConfig.js";
@@ -448,7 +449,7 @@ export default function ExploreTrainers() {
 
                   <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
                     {trainer.bio ||
-                      `${trainer.trainingExperienceYears || trainer.totalExperienceYears || 0}+ years of corporate facilitation experience across ${(trainer.specializations || []).slice(0, 2).join(" & ")}.`}
+                      `${getTrainerExperienceSummary(trainer).displayLabel} across ${(trainer.specializations || []).slice(0, 2).join(" & ")}.`}
                   </p>
                 </div>
 
@@ -533,34 +534,39 @@ export default function ExploreTrainers() {
               </div>
             )}
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-slate-50 rounded-2xl p-4 text-xs">
-              <div>
-                <span className="text-slate-400 block">Total Experience</span>
-                <span className="font-bold text-slate-900">
-                  {selectedTrainer.totalExperienceYears} Years
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-400 block">Training Experience</span>
-                <span className="font-bold text-slate-900">
-                  {selectedTrainer.trainingExperienceYears} Years
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-400 block">Delivery Modes</span>
-                <span className="font-bold text-slate-900">
-                  {(selectedTrainer.deliveryModes || []).join(", ")}
-                </span>
-              </div>
-              {selectedTrainer.geographicalCoverage && (
-                <div className="col-span-2 sm:col-span-3">
-                  <span className="text-slate-400 block">Geographical Coverage</span>
-                  <span className="font-bold text-slate-900">
-                    {selectedTrainer.geographicalCoverage}
-                  </span>
+            {(() => {
+              const exp = getTrainerExperienceSummary(selectedTrainer);
+              return (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-slate-50 rounded-2xl p-4 text-xs">
+                  <div>
+                    <span className="text-slate-400 block">Training Experience</span>
+                    <span className="font-bold text-slate-900">
+                      {exp.trainingYears} Years
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Total Experience</span>
+                    <span className="font-bold text-slate-900">
+                      {exp.totalYears} Years
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Delivery Modes</span>
+                    <span className="font-bold text-slate-900">
+                      {(selectedTrainer.deliveryModes || []).join(", ")}
+                    </span>
+                  </div>
+                  {selectedTrainer.geographicalCoverage && (
+                    <div className="col-span-2 sm:col-span-3">
+                      <span className="text-slate-400 block">Geographical Coverage</span>
+                      <span className="font-bold text-slate-900">
+                        {selectedTrainer.geographicalCoverage}
+                      </span>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
+              );
+            })()}
 
             {selectedTrainer.bio && (
               <div>

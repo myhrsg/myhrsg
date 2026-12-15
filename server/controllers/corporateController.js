@@ -6,6 +6,7 @@ import { CorporateOpportunity } from "../models/CorporateOpportunity.js";
 import { CorporateRequest } from "../models/CorporateRequest.js";
 import { TrainerProfile } from "../models/TrainerProfile.js";
 import { TrainingRequirement } from "../models/TrainingRequirement.js";
+import { DisplaySponsor } from "../models/DisplaySponsor.js";
 import { User } from "../models/User.js";
 import { transporter, EMAIL_FROM } from "../config/email.js";
 
@@ -198,6 +199,10 @@ export const serializeOrganisation = (org) =>
           typeof org.maxRepresentatives === "number"
             ? org.maxRepresentatives
             : null,
+        privacyNoticeAccepted: Boolean(org.privacyNoticeAccepted),
+        publicProfileConsent: Boolean(org.publicProfileConsent),
+        marketingConsent: Boolean(org.marketingConsent),
+        consentUpdatedAt: org.consentUpdatedAt || null,
         createdAt: org.createdAt || null,
         updatedAt: org.updatedAt || null,
       }
@@ -269,6 +274,9 @@ const sendRepresentativeInviteEmail = ({
     .catch((err) => console.error("Representative invite email error:", err));
 };
 
+const INQUIRY_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const INQUIRY_PHONE_REGEX = /^[+\d][\d\s().-]{6,19}$/;
+
 export const submitCorporateInquiry = async (req, res) => {
   try {
     const {
@@ -280,30 +288,61 @@ export const submitCorporateInquiry = async (req, res) => {
       preferredTier,
       teamSize,
       message,
+      privacyNoticeAccepted,
+      publicProfileConsent,
+      marketingConsent,
     } = req.body;
 
-    if (!companyName || !contactName || !workEmail || !phone) {
-      return res.status(400).json({
-        error:
-          "Company Name, Contact Person Name, Work Email, and Phone are required.",
-      });
+    const errors = {};
+    if (!String(companyName || "").trim()) {
+      errors.companyName = "Company / Organisation Name is required.";
+    }
+    if (!String(contactName || "").trim()) {
+      errors.contactName = "Contact Person Name is required.";
+    }
+    if (!String(designation || "").trim()) {
+      errors.designation = "Designation is required.";
+    }
+    const cleanEmail = String(workEmail || "").trim().toLowerCase();
+    if (!cleanEmail || !INQUIRY_EMAIL_REGEX.test(cleanEmail)) {
+      errors.workEmail = "A valid Official Email address is required.";
+    }
+    const cleanPhone = String(phone || "").trim();
+    if (!cleanPhone || !INQUIRY_PHONE_REGEX.test(cleanPhone)) {
+      errors.phone = "A valid Phone / WhatsApp number is required.";
+    }
+    if (!["associate", "plus", "premier"].includes(preferredTier)) {
+      errors.preferredTier = "Please select a Preferred Tier.";
+    }
+    if (privacyNoticeAccepted !== true) {
+      errors.privacyNoticeAccepted =
+        "Please accept the Corporate Membership Privacy Notice to proceed.";
+    }
+    if (publicProfileConsent !== true) {
+      errors.publicProfileConsent =
+        "Please authorise Public Corporate Profile display upon admin approval.";
     }
 
-    const normalizedTier = ["associate", "plus", "premier"].includes(
-      preferredTier
-    )
-      ? preferredTier
-      : "associate";
+    const firstError = Object.values(errors)[0];
+    if (firstError) {
+      return res.status(400).json({ error: firstError, errors });
+    }
+
+    const normalizedTier = preferredTier;
 
     const inquiry = await CorporateInquiry.create({
-      companyName: companyName.trim(),
-      contactName: contactName.trim(),
-      workEmail: workEmail.trim().toLowerCase(),
-      phone: phone.trim(),
-      designation: (designation || "").trim(),
+      companyName: String(companyName).trim(),
+      contactName: String(contactName).trim(),
+      workEmail: cleanEmail,
+      phone: cleanPhone,
+      designation: String(designation).trim(),
       preferredTier: normalizedTier,
-      teamSize: (teamSize || "").trim(),
-      message: (message || "").trim(),
+      teamSize: String(teamSize || "").trim(),
+      message: String(message || "").trim(),
+      privacyNoticeAccepted: true,
+      publicProfileConsent: true,
+      marketingConsent: Boolean(marketingConsent),
+      consentUpdatedAt: new Date(),
     });
 
     const tierLabel = TIER_LABELS[normalizedTier] || normalizedTier;
@@ -1173,6 +1212,8 @@ export const getCorporateApprovedTrainers = async (req, res) => {
     const filter = {
       approvalStatus: "approved",
       membershipStatus: "active",
+      isProfilePublished: { $ne: false },
+      publicProfileConsent: { $ne: false },
     };
 
     if (specialization && specialization !== "all") {
@@ -1212,6 +1253,8 @@ export const getCorporateApprovedTrainers = async (req, res) => {
     const cities = await TrainerProfile.distinct("city", {
       approvalStatus: "approved",
       membershipStatus: "active",
+      isProfilePublished: { $ne: false },
+      publicProfileConsent: { $ne: false },
     });
 
     res.json({
@@ -1415,5 +1458,94 @@ export const submitCorporateHireTrainerRequest = async (req, res) => {
   } catch (error) {
     console.error("submitCorporateHireTrainerRequest error:", error);
     res.status(500).json({ error: "Failed to submit trainer hire request." });
+  }
+};
+
+// GET /api/corporate/directory (Protected: isAuth + isCorporateMember)
+// Returns MoU colleges, partners & sponsors tagged with category filters
+export const getCorporateDirectory = async (req, res) => {
+  try {
+    const { category, search } = req.query;
+    const filter = {};
+    if (category && category !== "All" && category !== "all") {
+      filter.category = category;
+    }
+
+    let entries = await DisplaySponsor.find(filter)
+      .sort({ order: 1, createdAt: -1 })
+      .lean();
+
+    if (search && String(search).trim()) {
+      const q = String(search).trim().toLowerCase();
+      entries = entries.filter((item) =>
+        [item.name, item.category, item.description, item.websiteUrl]
+          .filter(Boolean)
+          .some((val) => val.toLowerCase().includes(q))
+      );
+    }
+
+    res.json({
+      items: entries.map((item) => ({
+        id: item._id.toString(),
+        name: item.name,
+        logo: item.logo,
+        websiteUrl: item.websiteUrl || "",
+        category: item.category || "Partner",
+        description: item.description || "",
+      })),
+    });
+  } catch (error) {
+    console.error("getCorporateDirectory error:", error);
+    res.status(500).json({ error: "Failed to load corporate directory." });
+  }
+};
+
+// GET /api/corporate/networking (Protected: isAuth + isCorporateMember)
+// Returns published peer Corporate Member organisation profiles
+export const getCorporateNetworking = async (req, res) => {
+  try {
+    const myOrgId = req.activeMembership.organisationId._id;
+    const { search, tier } = req.query;
+
+    const filter = {
+      profileStatus: "published",
+      publicProfileConsent: { $ne: false },
+      membershipStatus: "active",
+      _id: { $ne: myOrgId },
+    };
+
+    if (tier && tier !== "all") {
+      filter.tier = tier;
+    }
+
+    let orgs = await Organisation.find(filter)
+      .select("name website logoUrl description hrInitiatives achievements tier")
+      .sort({ name: 1 })
+      .lean();
+
+    if (search && String(search).trim()) {
+      const q = String(search).trim().toLowerCase();
+      orgs = orgs.filter((org) =>
+        [org.name, org.description, org.hrInitiatives, org.achievements]
+          .filter(Boolean)
+          .some((val) => val.toLowerCase().includes(q))
+      );
+    }
+
+    res.json({
+      peers: orgs.map((org) => ({
+        id: org._id.toString(),
+        name: org.name,
+        website: org.website || "",
+        logoUrl: org.logoUrl || "",
+        description: org.description || "",
+        hrInitiatives: org.hrInitiatives || "",
+        achievements: org.achievements || "",
+        tier: org.tier || "associate",
+      })),
+    });
+  } catch (error) {
+    console.error("getCorporateNetworking error:", error);
+    res.status(500).json({ error: "Failed to load corporate peer network." });
   }
 };

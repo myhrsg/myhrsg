@@ -19,7 +19,13 @@ import {
   Info,
 } from "lucide-react";
 import SEOHead from "../components/SEOHead.jsx";
+import DPDPConsentBlock from "../components/DPDPConsentBlock.jsx";
 import { api } from "../services/api.js";
+import {
+  validateCorporateInquiry,
+  getValidationBannerText,
+  scrollToFirstInvalidField,
+} from "../utils/formValidation.js";
 import {
   CORPORATE_DISCLAIMER,
   ECOSYSTEM_PILLARS,
@@ -58,7 +64,11 @@ const CorporateMembership = () => {
     preferredTier: "plus",
     teamSize: "",
     message: "",
+    privacyNoticeAccepted: false,
+    publicProfileConsent: false,
+    marketingConsent: false,
   });
+  const [fieldErrors, setFieldErrors] = useState({});
   const [status, setStatus] = useState({ type: "", message: "" });
   const [loading, setLoading] = useState(false);
 
@@ -99,13 +109,51 @@ const CorporateMembership = () => {
   };
 
   const handleChange = (e) => {
-    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    if (fieldErrors[name]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[name];
+        return next;
+      });
+    }
+  };
+
+  const handleConsentChange = (field, checked) => {
+    setFormData((prev) => ({ ...prev, [field]: checked }));
+    if (fieldErrors[field]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
+    if (loading) return;
     setStatus({ type: "", message: "" });
+
+    const errors = validateCorporateInquiry(formData);
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      scrollToFirstInvalidField(errors, [
+        "companyName",
+        "contactName",
+        "workEmail",
+        "phone",
+        "designation",
+        "preferredTier",
+        "privacyNoticeAccepted",
+        "publicProfileConsent",
+      ]);
+      return;
+    }
+
+    setFieldErrors({});
+    setLoading(true);
 
     try {
       const response = await api.submitCorporateInquiry(formData);
@@ -124,14 +172,32 @@ const CorporateMembership = () => {
         preferredTier: "plus",
         teamSize: "",
         message: "",
+        privacyNoticeAccepted: false,
+        publicProfileConsent: false,
+        marketingConsent: false,
       });
     } catch (error) {
-      setStatus({
-        type: "error",
-        message:
-          error.response?.data?.error ||
-          "Unable to submit your request right now. Please try again shortly.",
-      });
+      const serverErrors = error.response?.data?.errors;
+      if (serverErrors && Object.keys(serverErrors).length > 0) {
+        setFieldErrors(serverErrors);
+        scrollToFirstInvalidField(serverErrors, [
+          "companyName",
+          "contactName",
+          "workEmail",
+          "phone",
+          "designation",
+          "preferredTier",
+          "privacyNoticeAccepted",
+          "publicProfileConsent",
+        ]);
+      } else {
+        setStatus({
+          type: "error",
+          message:
+            error.response?.data?.error ||
+            "Unable to submit your request right now. Please try again shortly.",
+        });
+      }
     } finally {
       setLoading(false);
     }
@@ -491,119 +557,184 @@ const CorporateMembership = () => {
               </p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form onSubmit={handleSubmit} noValidate className="space-y-6">
+              {Object.keys(fieldErrors).length > 0 && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-3 p-4 rounded-2xl bg-red-50 border border-red-300 text-red-700 text-sm font-bold"
+                >
+                  <AlertCircle size={18} className="shrink-0 mt-0.5 text-red-600" />
+                  <span>{getValidationBannerText(fieldErrors)}</span>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-2">
+                <div className="space-y-2" data-field="companyName">
                   <label
                     htmlFor="companyName"
                     className="text-[10px] font-black uppercase text-slate-500 tracking-widest pl-2"
                   >
-                    Company Name *
+                    Company / Organisation Name <span className="text-red-500">*</span>
                   </label>
                   <input
                     id="companyName"
                     name="companyName"
                     type="text"
+                    autoComplete="organization"
                     required
                     value={formData.companyName}
                     onChange={handleChange}
                     placeholder="Acme Technologies Pvt. Ltd."
-                    className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:border-primary focus:bg-white outline-none transition-all text-sm font-semibold"
+                    className={`w-full px-5 py-4 bg-slate-50 border ${
+                      fieldErrors.companyName
+                        ? "border-red-500 focus:border-red-500"
+                        : "border-slate-200 focus:border-primary"
+                    } rounded-2xl focus:bg-white outline-none transition-all text-sm font-semibold`}
                   />
+                  {fieldErrors.companyName && (
+                    <p className="text-xs font-semibold text-red-600 pl-2">
+                      {fieldErrors.companyName}
+                    </p>
+                  )}
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-2" data-field="contactName">
                   <label
                     htmlFor="contactName"
                     className="text-[10px] font-black uppercase text-slate-500 tracking-widest pl-2"
                   >
-                    Contact Person Name *
+                    Contact Person Name <span className="text-red-500">*</span>
                   </label>
                   <input
                     id="contactName"
                     name="contactName"
                     type="text"
+                    autoComplete="name"
                     required
                     value={formData.contactName}
                     onChange={handleChange}
                     placeholder="Ananya Sharma"
-                    className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:border-primary focus:bg-white outline-none transition-all text-sm font-semibold"
+                    className={`w-full px-5 py-4 bg-slate-50 border ${
+                      fieldErrors.contactName
+                        ? "border-red-500 focus:border-red-500"
+                        : "border-slate-200 focus:border-primary"
+                    } rounded-2xl focus:bg-white outline-none transition-all text-sm font-semibold`}
                   />
+                  {fieldErrors.contactName && (
+                    <p className="text-xs font-semibold text-red-600 pl-2">
+                      {fieldErrors.contactName}
+                    </p>
+                  )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-2">
+                <div className="space-y-2" data-field="workEmail">
                   <label
                     htmlFor="workEmail"
                     className="text-[10px] font-black uppercase text-slate-500 tracking-widest pl-2"
                   >
-                    Work Email *
+                    Official Work Email <span className="text-red-500">*</span>
                   </label>
                   <input
                     id="workEmail"
                     name="workEmail"
                     type="email"
+                    autoComplete="email"
                     required
                     value={formData.workEmail}
                     onChange={handleChange}
                     placeholder="ananya@company.com"
-                    className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:border-primary focus:bg-white outline-none transition-all text-sm font-semibold"
+                    className={`w-full px-5 py-4 bg-slate-50 border ${
+                      fieldErrors.workEmail
+                        ? "border-red-500 focus:border-red-500"
+                        : "border-slate-200 focus:border-primary"
+                    } rounded-2xl focus:bg-white outline-none transition-all text-sm font-semibold`}
                   />
+                  {fieldErrors.workEmail && (
+                    <p className="text-xs font-semibold text-red-600 pl-2">
+                      {fieldErrors.workEmail}
+                    </p>
+                  )}
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-2" data-field="phone">
                   <label
                     htmlFor="phone"
                     className="text-[10px] font-black uppercase text-slate-500 tracking-widest pl-2"
                   >
-                    Phone *
+                    Phone <span className="text-red-500">*</span>
                   </label>
                   <input
                     id="phone"
                     name="phone"
                     type="tel"
+                    autoComplete="tel"
                     required
                     value={formData.phone}
                     onChange={handleChange}
                     placeholder="+91 98765 43210"
-                    className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:border-primary focus:bg-white outline-none transition-all text-sm font-semibold"
+                    className={`w-full px-5 py-4 bg-slate-50 border ${
+                      fieldErrors.phone
+                        ? "border-red-500 focus:border-red-500"
+                        : "border-slate-200 focus:border-primary"
+                    } rounded-2xl focus:bg-white outline-none transition-all text-sm font-semibold`}
                   />
+                  {fieldErrors.phone && (
+                    <p className="text-xs font-semibold text-red-600 pl-2">
+                      {fieldErrors.phone}
+                    </p>
+                  )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="space-y-2">
+                <div className="space-y-2" data-field="designation">
                   <label
                     htmlFor="designation"
                     className="text-[10px] font-black uppercase text-slate-500 tracking-widest pl-2"
                   >
-                    Designation
+                    Designation <span className="text-red-500">*</span>
                   </label>
                   <input
                     id="designation"
                     name="designation"
                     type="text"
+                    autoComplete="organization-title"
+                    required
                     value={formData.designation}
                     onChange={handleChange}
                     placeholder="Head of HR / CHRO"
-                    className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:border-primary focus:bg-white outline-none transition-all text-sm font-semibold"
+                    className={`w-full px-5 py-4 bg-slate-50 border ${
+                      fieldErrors.designation
+                        ? "border-red-500 focus:border-red-500"
+                        : "border-slate-200 focus:border-primary"
+                    } rounded-2xl focus:bg-white outline-none transition-all text-sm font-semibold`}
                   />
+                  {fieldErrors.designation && (
+                    <p className="text-xs font-semibold text-red-600 pl-2">
+                      {fieldErrors.designation}
+                    </p>
+                  )}
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-2" data-field="preferredTier">
                   <label
                     htmlFor="preferredTier"
                     className="text-[10px] font-black uppercase text-slate-500 tracking-widest pl-2"
                   >
-                    Preferred Tier
+                    Preferred Tier <span className="text-red-500">*</span>
                   </label>
                   <select
                     id="preferredTier"
                     name="preferredTier"
                     value={formData.preferredTier}
                     onChange={handleChange}
-                    className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:border-primary focus:bg-white outline-none transition-all text-sm font-semibold text-slate-800"
+                    className={`w-full px-5 py-4 bg-slate-50 border ${
+                      fieldErrors.preferredTier
+                        ? "border-red-500 focus:border-red-500"
+                        : "border-slate-200 focus:border-primary"
+                    } rounded-2xl focus:bg-white outline-none transition-all text-sm font-semibold text-slate-800`}
                   >
                     {CORPORATE_TIERS.map((t) => (
                       <option key={t.id} value={t.id}>
@@ -611,6 +742,11 @@ const CorporateMembership = () => {
                       </option>
                     ))}
                   </select>
+                  {fieldErrors.preferredTier && (
+                    <p className="text-xs font-semibold text-red-600 pl-2">
+                      {fieldErrors.preferredTier}
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-2">
@@ -653,6 +789,13 @@ const CorporateMembership = () => {
                   className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:border-primary focus:bg-white outline-none transition-all text-sm font-semibold resize-none"
                 />
               </div>
+
+              <DPDPConsentBlock
+                variant="corporate"
+                values={formData}
+                onChange={handleConsentChange}
+                errors={fieldErrors}
+              />
 
               <AnimatePresence>
                 {status.message && (

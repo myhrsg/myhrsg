@@ -378,6 +378,14 @@ export const api = {
         const res = await axios.post(`${API_URL}/corporate/trainers/hire-request`, data, { headers: getAuthHeader() });
         return res.data;
     },
+    getCorporateDirectory: async (params = {}) => {
+        const res = await axios.get(`${API_URL}/corporate/directory`, { headers: getAuthHeader(), params });
+        return res.data;
+    },
+    getCorporateNetworking: async (params = {}) => {
+        const res = await axios.get(`${API_URL}/corporate/networking`, { headers: getAuthHeader(), params });
+        return res.data;
+    },
 
     // Super-Admin Corporate Membership Management
     getAdminCorporateInquiries: async (params = {}) => {
@@ -511,5 +519,17 @@ export const api = {
     updateAdminTrainerSpeakingApplication: async (appId, data) => {
         const res = await axios.patch(`${API_URL}/trainers/admin/speaking-applications/${appId}`, data, { headers: getAuthHeader() });
         return res.data;
-    }
+    },
+    updateTrainerPrivacySettings: async (data) => {
+        const res = await axios.patch(`${API_URL}/trainers/privacy`, data, { headers: getAuthHeader() });
+        return res.data;
+    },
+    withdrawTrainerApplication: async () => {
+        const res = await axios.post(`${API_URL}/trainers/withdraw`, {}, { headers: getAuthHeader() });
+        return res.data;
+    },
+    deleteTrainerAccount: async () => {
+        const res = await axios.delete(`${API_URL}/trainers/account`, { headers: getAuthHeader() });
+        return res.data;
+    },
 };

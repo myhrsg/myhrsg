@@ -339,3 +339,13 @@ export const getTierConfig = (tierId) =>
 
 export const getPillarConfig = (pillarSlug) =>
   ECOSYSTEM_PILLARS.find((p) => p.id === pillarSlug) || null;
+
+export const CORPORATE_DIRECTORY_CATEGORIES = [
+  "All",
+  "Academia",
+  "Gifting Companies",
+  "Insurance Companies",
+  "Background Verification Companies",
+  "MICE (Resorts)",
+  "Corporate Banks",
+];

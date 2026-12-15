@@ -5,6 +5,7 @@ import {
   Calendar,
   CheckCircle2,
   Loader2,
+  MapPin,
   Mic,
   Plus,
   Send,
@@ -32,6 +33,7 @@ export default function TrainerSpeaking() {
 
   const [loading, setLoading] = useState(true);
   const [applications, setApplications] = useState([]);
+  const [upcomingEvents, setUpcomingEvents] = useState([]);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState(null);
 
@@ -48,10 +50,25 @@ export default function TrainerSpeaking() {
     try {
       setLoading(true);
       setError("");
-      const data = await api.getTrainerSpeakingApplications();
+      const [data, eventsRes] = await Promise.all([
+        api.getTrainerSpeakingApplications(),
+        api.getEvents().catch(() => []),
+      ]);
       const list = data.applications || [];
       setApplications(list);
       if (setSpeakingCount) setSpeakingCount(list.length);
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const allEvents = Array.isArray(eventsRes) ? eventsRes : [];
+      setUpcomingEvents(
+        allEvents.filter((ev) => {
+          if (ev.type === "upcoming") return true;
+          if (!ev.date) return false;
+          const d = new Date(ev.date);
+          return !Number.isNaN(d.getTime()) && d >= today;
+        })
+      );
     } catch (err) {
       setError(
         err?.response?.data?.error || "Failed to load speaking proposals."
@@ -69,6 +86,17 @@ export default function TrainerSpeaking() {
     setForm({
       opportunityTitle: track.title,
       eventType: track.eventType,
+      proposedTopic: "",
+      abstract: "",
+    });
+    setFeedback(null);
+    setModalOpen(true);
+  };
+
+  const openModalForEvent = (ev) => {
+    setForm({
+      opportunityTitle: ev.title,
+      eventType: "HR Conclave Speaker",
       proposedTopic: "",
       abstract: "",
     });
@@ -142,6 +170,64 @@ export default function TrainerSpeaking() {
           <span>{feedback.text}</span>
         </div>
       )}
+
+      {/* Live Upcoming HR Events */}
+      <section className="space-y-4">
+        <div>
+          <h2 className="font-serif text-xl font-bold text-slate-900">
+            Upcoming HR Events &amp; Webinars
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Apply directly as a Speaker or Panelist for upcoming scheduled myHRSG community events.
+          </p>
+        </div>
+
+        {upcomingEvents.length === 0 ? (
+          <div className="bg-white rounded-[2rem] border border-slate-200 p-7 text-center text-xs sm:text-sm text-slate-500">
+            No upcoming HR events scheduled yet. Select a curated speaking track below to submit a proactive session proposal.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {upcomingEvents.map((ev) => (
+              <div
+                key={ev._id || ev.id}
+                className="bg-white rounded-[2rem] border border-slate-200 p-6 shadow-sm flex flex-col justify-between gap-4"
+              >
+                <div className="space-y-2">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <Calendar size={11} />
+                    {formatDate(ev.date)}
+                  </span>
+                  <h3 className="font-serif text-lg font-bold text-slate-900">
+                    {ev.title}
+                  </h3>
+                  {ev.location && (
+                    <p className="text-xs text-slate-500 flex items-center gap-1">
+                      <MapPin size={12} className="text-[#0A66C2]" />
+                      {ev.location}
+                    </p>
+                  )}
+                  {ev.mentorName && (
+                    <p className="text-xs text-slate-600">
+                      Host / Keynote: <strong>{ev.mentorName}</strong>
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => openModalForEvent(ev)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0A66C2] text-white text-xs font-bold hover:bg-[#08529b] transition-colors cursor-pointer"
+                  >
+                    <Mic size={13} />
+                    Apply as Speaker / Panelist
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Curated Speaking Tracks */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -268,6 +354,11 @@ export default function TrainerSpeaking() {
                 <h3 className="font-serif text-xl font-bold text-slate-900">
                   Submit Speaker / Webinar Proposal
                 </h3>
+                {form.opportunityTitle && (
+                  <p className="text-xs font-semibold text-[#0A66C2] mt-0.5">
+                    For: {form.opportunityTitle}
+                  </p>
+                )}
                 <p className="text-xs text-slate-500 mt-0.5">
                   Proposals are saved with status Submitted for editorial review.
                 </p>

@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  Linkedin,
   Loader2,
   MapPin,
   Search,
@@ -214,18 +213,6 @@ export default function TrainerNetwork() {
                     </span>
                   ))}
                 </div>
-              </div>
-
-              <div className="pt-3 border-t border-slate-100">
-                <a
-                  href={peer.linkedinUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0A66C2] text-white text-xs font-bold hover:bg-[#08529b] transition-colors"
-                >
-                  <Linkedin size={14} />
-                  Connect on LinkedIn
-                </a>
               </div>
             </div>
           ))}

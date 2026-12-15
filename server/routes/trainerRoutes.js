@@ -13,6 +13,9 @@ import {
   getMyAssignmentApplications,
   applyToTrainerOpportunity,
   submitTrainerDashboardHireRequest,
+  updateTrainerPrivacySettings,
+  withdrawTrainerApplication,
+  deleteTrainerAccount,
 } from "../controllers/trainerController.js";
 import {
   getAdminTrainerProfiles,
@@ -73,6 +76,9 @@ router.post(
   isTrainer,
   submitTrainerDashboardHireRequest
 );
+router.patch("/privacy", isAuth, isTrainer, updateTrainerPrivacySettings);
+router.post("/withdraw", isAuth, isTrainer, withdrawTrainerApplication);
+router.delete("/account", isAuth, deleteTrainerAccount);
 
 // Admin & Committee Admin Trainers Network Management (Protected: isAuth + isAdmin)
 router.get("/admin/profiles", isAuth, isAdmin, getAdminTrainerProfiles);

@@ -2,32 +2,68 @@ import React from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import {
   ArrowRight,
-  BookOpen,
   Users,
-  Eye,
   GraduationCap,
-  Briefcase,
   Award,
   Calendar,
-  Sparkles,
   Clock,
   Building2,
+  FolderKanban,
+  Mic,
+  UserPlus,
 } from "lucide-react";
 import {
-  ECOSYSTEM_PILLARS,
-  CORPORATE_INITIATIVES,
-  LAUNCH_STATUS_META,
   CORPORATE_STATUS_META,
   CORPORATE_DISCLAIMER,
 } from "../../config/corporateMembershipConfig.js";
 
-const PILLAR_ICONS = {
-  knowledge: BookOpen,
-  networking: Users,
-  visibility: Eye,
-  talent: GraduationCap,
-  "business-opportunities": Briefcase,
-};
+const WORKSPACE_QUICK_CARDS = [
+  {
+    id: "trainers",
+    title: "Trainers",
+    subtitle: "Approved Corporate Trainers",
+    description:
+      "Browse vetted corporate trainers, L&D facilitators, and coaches across specializations and delivery modes.",
+    path: "/corporate/trainers",
+    icon: GraduationCap,
+  },
+  {
+    id: "directory",
+    title: "Corporate Directory",
+    subtitle: "MoU Colleges, Partners & Sponsors",
+    description:
+      "Discover myHRSG partner institutions, gifting, insurance, background verification, MICE, and corporate banking partners.",
+    path: "/corporate/directory",
+    icon: FolderKanban,
+  },
+  {
+    id: "speaker",
+    title: "Become a Speaker",
+    subtitle: "Events & Leadership Forums",
+    description:
+      "Browse upcoming myHRSG webinars and conclaves and submit speaker nominations for your leadership team.",
+    path: "/corporate/become-speaker",
+    icon: Mic,
+  },
+  {
+    id: "networking",
+    title: "Networking",
+    subtitle: "Peer Corporate Members",
+    description:
+      "Connect with published Corporate Member organisations and explore peer HR initiatives and recognitions.",
+    path: "/corporate/networking",
+    icon: Users,
+  },
+  {
+    id: "become-trainer",
+    title: "Become a Trainer",
+    subtitle: "Join the Trainers Network",
+    description:
+      "Apply to join the verified myHRSG Corporate Trainers Network with your profile details pre-filled.",
+    path: "/corporate/become-trainer",
+    icon: UserPlus,
+  },
+];
 
 const STATUS_BADGE_STYLES = {
   active: "bg-emerald-50 text-emerald-700 border-emerald-200",
@@ -59,8 +95,6 @@ const CorporateHome = () => {
   const statusStyle =
     STATUS_BADGE_STYLES[membershipStatus] || STATUS_BADGE_STYLES.pending;
 
-  const recommendedOpportunities = CORPORATE_INITIATIVES.slice(0, 3);
-
   return (
     <div className="space-y-8">
       {/* Welcome Banner */}
@@ -74,8 +108,7 @@ const CorporateHome = () => {
             Welcome back, {user?.name || "Member"}
           </h1>
           <p className="text-sm sm:text-base text-slate-600 font-medium max-w-2xl">
-            Explore your organisation's five myHRSG ecosystem pillars, track
-            membership entitlements, and manage your corporate presence.
+            Explore verified Trainers, the Corporate Directory, upcoming speaking forums, and peer Corporate Member organisations.
           </p>
         </div>
 
@@ -142,30 +175,29 @@ const CorporateHome = () => {
         </div>
       </section>
 
-      {/* Five Pillar Cards Grid */}
-      <section aria-labelledby="pillars-grid-heading">
+      {/* Corporate Workspace Directory & Actions Grid */}
+      <section aria-labelledby="workspace-grid-heading">
         <div className="flex items-center justify-between mb-5">
           <div>
             <h2
-              id="pillars-grid-heading"
+              id="workspace-grid-heading"
               className="text-xl sm:text-2xl font-serif font-bold text-slate-900"
             >
-              Ecosystem Pillars
+              Corporate Ecosystem Tools
             </h2>
             <p className="text-xs sm:text-sm text-slate-500 font-medium">
-              Select a pillar to view included benefits and upcoming initiatives
-              for {tierConfig.name}.
+              Quick access to directories, speaking forums, and corporate networking for {tierConfig.name}.
             </p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {ECOSYSTEM_PILLARS.map((pillar) => {
-            const Icon = PILLAR_ICONS[pillar.id] || Sparkles;
+          {WORKSPACE_QUICK_CARDS.map((card) => {
+            const Icon = card.icon;
             return (
               <Link
-                key={pillar.id}
-                to={`/corporate/pillars/${pillar.id}`}
+                key={card.id}
+                to={card.path}
                 className="group bg-white p-6 rounded-[1.75rem] border border-slate-100 shadow-sm hover:shadow-xl hover:border-primary/30 transition-all flex flex-col justify-between"
               >
                 <div>
@@ -173,17 +205,17 @@ const CorporateHome = () => {
                     <Icon size={20} />
                   </div>
                   <h3 className="font-sans font-black text-lg text-slate-900 mb-1 group-hover:text-primary transition-colors">
-                    {pillar.title}
+                    {card.title}
                   </h3>
                   <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3">
-                    {pillar.subtitle}
+                    {card.subtitle}
                   </p>
                   <p className="text-xs sm:text-sm text-slate-600 font-medium leading-relaxed">
-                    {pillar.description}
+                    {card.description}
                   </p>
                 </div>
                 <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-black text-primary">
-                  <span>Explore Pillar</span>
+                  <span>Open {card.title}</span>
                   <ArrowRight
                     size={15}
                     className="group-hover:translate-x-1 transition-transform"
@@ -224,10 +256,10 @@ const CorporateHome = () => {
               </p>
               <div className="flex flex-wrap justify-center gap-2">
                 <Link
-                  to="/corporate/opportunities"
+                  to="/corporate/become-speaker"
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-dark transition-colors"
                 >
-                  Explore Opportunities
+                  Become a Speaker
                   <ArrowRight size={13} />
                 </Link>
                 <Link
@@ -302,47 +334,40 @@ const CorporateHome = () => {
           )}
         </section>
 
-        {/* Recommended Opportunities */}
+        {/* Quick Links & Directories */}
         <section className="bg-white rounded-[2rem] p-7 border border-slate-100 shadow-sm flex flex-col">
           <div className="flex items-center justify-between mb-5">
             <h2 className="text-lg font-serif font-bold text-slate-900">
-              Recommended for {tierConfig.name}
+              Directories &amp; Programs
             </h2>
             <Link
-              to="/corporate/opportunities"
+              to="/corporate/directory"
               className="text-xs font-bold text-primary hover:underline"
             >
-              Explore Opportunities
+              Corporate Directory
             </Link>
           </div>
 
           <div className="space-y-3 flex-1">
-            {recommendedOpportunities.map((opp) => {
-              const badge =
-                LAUNCH_STATUS_META[opp.launchStatus] ||
-                LAUNCH_STATUS_META.planned;
-              return (
-                <Link
-                  key={opp.id}
-                  to={`/corporate/opportunities?pillar=${opp.pillarId}`}
-                  className="block p-4 rounded-2xl border border-slate-100 hover:border-primary/30 hover:bg-slate-50/60 transition-all"
-                >
-                  <div className="flex items-center justify-between gap-2 mb-1">
-                    <h3 className="font-sans font-bold text-sm text-slate-900">
-                      {opp.title}
-                    </h3>
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border ${badge.className}`}
-                    >
-                      {badge.label}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500 font-medium leading-relaxed">
-                    {opp.description}
-                  </p>
-                </Link>
-              );
-            })}
+            {WORKSPACE_QUICK_CARDS.slice(0, 3).map((card) => (
+              <Link
+                key={card.id}
+                to={card.path}
+                className="block p-4 rounded-2xl border border-slate-100 hover:border-primary/30 hover:bg-slate-50/60 transition-all"
+              >
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <h3 className="font-sans font-bold text-sm text-slate-900">
+                    {card.title}
+                  </h3>
+                  <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border bg-blue-50 text-[#0A66C2] border-blue-100">
+                    {card.subtitle}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 font-medium leading-relaxed">
+                  {card.description}
+                </p>
+              </Link>
+            ))}
           </div>
         </section>
       </div>

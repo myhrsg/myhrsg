@@ -47,6 +47,14 @@ const STATUS_BANNERS = {
     iconClass: "text-rose-600",
     Icon: AlertCircle,
   },
+  withdrawn: {
+    title: "Application Withdrawn",
+    description:
+      "Your Corporate Trainer application was withdrawn from review. You can re-apply anytime from Trainer Onboarding.",
+    className: "bg-slate-100 border-slate-200 text-slate-800",
+    iconClass: "text-slate-600",
+    Icon: Clock,
+  },
 };
 
 export default function TrainerDashboard() {

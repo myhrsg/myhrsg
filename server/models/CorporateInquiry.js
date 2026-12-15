@@ -25,6 +25,11 @@ const corporateInquirySchema = new mongoose.Schema(
       ref: "Organisation",
       default: null,
     },
+    // DPDP Act 2023 Consent Records
+    privacyNoticeAccepted: { type: Boolean, default: false },
+    publicProfileConsent: { type: Boolean, default: false },
+    marketingConsent: { type: Boolean, default: false },
+    consentUpdatedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

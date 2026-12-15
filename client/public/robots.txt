@@ -12,5 +12,6 @@ Disallow: /corporate/
 Disallow: /trainer/
 Disallow: /trainers
 Disallow: /hire-a-trainer
+Disallow: /legal/
 
 Sitemap: https://myhrsg.org/sitemap.xml

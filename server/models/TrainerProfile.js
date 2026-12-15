@@ -57,10 +57,11 @@ const trainerProfileSchema = new mongoose.Schema(
     // Governance & Recognition Fields
     approvalStatus: {
       type: String,
-      enum: ["pending", "approved", "rejected"],
+      enum: ["pending", "approved", "rejected", "withdrawn"],
       default: "pending",
       index: true,
     },
+    isProfilePublished: { type: Boolean, default: true },
     adminReviewNotes: { type: String, default: "", trim: true },
     reviewedBy: {
       type: mongoose.Schema.Types.ObjectId,
@@ -81,6 +82,12 @@ const trainerProfileSchema = new mongoose.Schema(
       enum: ["active", "inactive"],
       default: "active",
     },
+
+    // DPDP Act 2023 Consent Records
+    privacyNoticeAccepted: { type: Boolean, default: false },
+    publicProfileConsent: { type: Boolean, default: false },
+    marketingConsent: { type: Boolean, default: false },
+    consentUpdatedAt: { type: Date, default: null },
   },
   {
     timestamps: true,

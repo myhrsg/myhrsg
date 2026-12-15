@@ -148,6 +148,12 @@ export const Footer = () => (
           >
             Privacy Policy
           </Link>
+          <Link
+            to="/login?role=admin"
+            className="text-xs text-gray-500 hover:text-gray-300 transition-colors"
+          >
+            Admin Login
+          </Link>
         </div>
         <div className="text-gray-500">
           &copy; {new Date().getFullYear()} myHRSG. All rights reserved.

@@ -175,6 +175,10 @@ const provisionCorpAdminAndOrganisation = async ({
   validFrom = null,
   validUntil = null,
   maxRepresentatives = null,
+  privacyNoticeAccepted = false,
+  publicProfileConsent = false,
+  marketingConsent = false,
+  consentUpdatedAt = null,
   actorUser,
 }) => {
   const normalizedTier = VALID_TIERS.includes(tier) ? tier : "associate";
@@ -197,6 +201,10 @@ const provisionCorpAdminAndOrganisation = async ({
     validFrom,
     validUntil,
     maxRepresentatives,
+    privacyNoticeAccepted: Boolean(privacyNoticeAccepted),
+    publicProfileConsent: Boolean(publicProfileConsent),
+    marketingConsent: Boolean(marketingConsent),
+    consentUpdatedAt: consentUpdatedAt || new Date(),
   });
 
   // Safely locate or provision User without modifying existing individual user role/status
@@ -395,6 +403,10 @@ export const onboardFromInquiry = async (req, res) => {
         maxRepresentatives: parsedMaxReps.provided
           ? parsedMaxReps.value
           : null,
+        privacyNoticeAccepted: Boolean(inquiry.privacyNoticeAccepted),
+        publicProfileConsent: Boolean(inquiry.publicProfileConsent),
+        marketingConsent: Boolean(inquiry.marketingConsent),
+        consentUpdatedAt: inquiry.consentUpdatedAt || new Date(),
         actorUser: req.user,
       });
 
@@ -469,6 +481,10 @@ export const createOrganisationDirect = async (req, res) => {
         maxRepresentatives: parsedMaxReps.provided
           ? parsedMaxReps.value
           : null,
+        privacyNoticeAccepted: Boolean(inquiry.privacyNoticeAccepted),
+        publicProfileConsent: Boolean(inquiry.publicProfileConsent),
+        marketingConsent: Boolean(inquiry.marketingConsent),
+        consentUpdatedAt: inquiry.consentUpdatedAt || new Date(),
         actorUser: req.user,
       });
 

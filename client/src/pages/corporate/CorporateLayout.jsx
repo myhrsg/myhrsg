@@ -2,15 +2,14 @@ import React, { useEffect, useState, useCallback } from "react";
 import { Link, NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
-  BookOpen,
   Users,
-  Eye,
   GraduationCap,
-  Briefcase,
   Award,
   Building2,
   ClipboardList,
-  Compass,
+  FolderKanban,
+  Mic,
+  UserPlus,
   Menu,
   X,
   LogOut,
@@ -31,45 +30,35 @@ import {
 const SIDEBAR_ITEMS = [
   { label: "Dashboard", path: "/corporate/dashboard", icon: LayoutDashboard },
   {
-    label: "Knowledge",
-    path: "/corporate/pillars/knowledge",
-    icon: BookOpen,
-  },
-  {
-    label: "Networking",
-    path: "/corporate/pillars/networking",
-    icon: Users,
-  },
-  {
-    label: "Visibility",
-    path: "/corporate/pillars/visibility",
-    icon: Eye,
-  },
-  {
-    label: "Talent",
-    path: "/corporate/pillars/talent",
+    label: "Trainers",
+    path: "/corporate/trainers",
     icon: GraduationCap,
   },
   {
-    label: "TalentX Trainers",
-    path: "/corporate/trainers",
-    icon: Compass,
+    label: "Corporate Directory",
+    path: "/corporate/directory",
+    icon: FolderKanban,
   },
   {
-    label: "Business Opportunities",
-    path: "/corporate/pillars/business-opportunities",
-    icon: Briefcase,
+    label: "Become a Speaker",
+    path: "/corporate/become-speaker",
+    icon: Mic,
+  },
+  {
+    label: "Networking",
+    path: "/corporate/networking",
+    icon: Users,
+  },
+  {
+    label: "Become a Trainer",
+    path: "/corporate/become-trainer",
+    icon: UserPlus,
   },
   { label: "My Membership", path: "/corporate/membership", icon: Award },
   {
     label: "My Benefits & Activity",
     path: "/corporate/activity",
     icon: ClipboardList,
-  },
-  {
-    label: "Explore Opportunities",
-    path: "/corporate/opportunities",
-    icon: Compass,
   },
   { label: "My Organisation", path: "/corporate/organisation", icon: Building2 },
 ];

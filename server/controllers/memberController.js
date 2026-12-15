@@ -28,7 +28,10 @@ export const getMembers = async (req, res) => {
     if (pincode) query.pincode = pincode;
     if (company) query.company = new RegExp(company, "i");
 
-    const members = await User.find(query).sort({ createdAt: -1 });
+    const members = await User.find(query)
+      .select("-otp -otpExpires -__v")
+      .sort({ createdAt: -1 })
+      .lean();
     res.json(members);
   } catch (error) {
     res.status(500).json({ error: error.message });

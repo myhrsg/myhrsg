@@ -107,6 +107,7 @@ export default function CorporateAdminPanel({ addToast }) {
   const [inquiries, setInquiries] = useState([]);
   const [inquiriesLoading, setInquiriesLoading] = useState(false);
   const [inquiryStatusFilter, setInquiryStatusFilter] = useState("all");
+  const [showRejectedInquiries, setShowRejectedInquiries] = useState(false);
   const [inquirySearch, setInquirySearch] = useState("");
 
   const [organisations, setOrganisations] = useState([]);
@@ -194,9 +195,17 @@ export default function CorporateAdminPanel({ addToast }) {
   }, [loadInquiries, loadOrganisations, loadRequests, loadOpportunities]);
 
   // Filtered datasets
+  const rejectedInquiryCount = useMemo(
+    () => inquiries.filter((inq) => inq.status === "rejected").length,
+    [inquiries]
+  );
+
   const filteredInquiries = useMemo(() => {
     const q = inquirySearch.trim().toLowerCase();
     return inquiries.filter((inq) => {
+      if (inquiryStatusFilter === "all" && !showRejectedInquiries && inq.status === "rejected") {
+        return false;
+      }
       if (inquiryStatusFilter !== "all" && inq.status !== inquiryStatusFilter) return false;
       if (q) {
         const match = [inq.companyName, inq.contactName, inq.workEmail, inq.designation]
@@ -206,7 +215,7 @@ export default function CorporateAdminPanel({ addToast }) {
       }
       return true;
     });
-  }, [inquiries, inquiryStatusFilter, inquirySearch]);
+  }, [inquiries, inquiryStatusFilter, showRejectedInquiries, inquirySearch]);
 
   const filteredOrganisations = useMemo(() => {
     const q = orgSearch.trim().toLowerCase();
@@ -563,8 +572,8 @@ export default function CorporateAdminPanel({ addToast }) {
               />
             </div>
 
-            <div className="flex flex-wrap gap-1.5 w-full sm:w-auto">
-              {["all", "new", "contacted", "approved", "rejected"].map((st) => (
+            <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
+              {["all", "new", "contacted", "approved"].map((st) => (
                 <button
                   key={st}
                   type="button"
@@ -578,6 +587,27 @@ export default function CorporateAdminPanel({ addToast }) {
                   {st}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !showRejectedInquiries;
+                  setShowRejectedInquiries(next);
+                  if (!next && inquiryStatusFilter === "rejected") {
+                    setInquiryStatusFilter("all");
+                  } else if (next) {
+                    setInquiryStatusFilter("rejected");
+                  }
+                }}
+                className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider border transition-all ${
+                  showRejectedInquiries || inquiryStatusFilter === "rejected"
+                    ? "bg-rose-600 text-white border-rose-600"
+                    : "bg-white text-slate-500 border-slate-200 hover:border-rose-300 hover:text-rose-600"
+                }`}
+              >
+                {showRejectedInquiries || inquiryStatusFilter === "rejected"
+                  ? "Hide Rejected"
+                  : `Show Rejected (${rejectedInquiryCount})`}
+              </button>
             </div>
           </div>
 

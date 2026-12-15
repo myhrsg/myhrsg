@@ -7,11 +7,9 @@ import {
   useNavigate,
 } from "react-router-dom";
 import {
-  BookOpen,
   Briefcase,
   Building2,
   ChevronDown,
-  Compass,
   FileDown,
   FileText,
   GraduationCap,
@@ -20,19 +18,15 @@ import {
   LogOut,
   Menu,
   Mic,
+  Settings,
   ShieldCheck,
-  User,
   Users,
   X,
 } from "lucide-react";
 import SEOHead from "../../components/SEOHead.jsx";
 import { api } from "../../services/api.js";
 import { downloadTrainerPortfolioPdf } from "../../utils/trainerPdfExport.js";
-import {
-  getIndividualDestination,
-  hasCorporateMembership,
-  hasIndividualAccess,
-} from "../../utils/authRedirect.js";
+import { hasCorporateMembership } from "../../utils/authRedirect.js";
 
 const SIDEBAR_ITEMS = [
   { label: "Dashboard", path: "/trainer/dashboard", icon: LayoutDashboard },
@@ -42,7 +36,6 @@ const SIDEBAR_ITEMS = [
     icon: FileText,
   },
   { label: "Events & Speaking", path: "/trainer/speaking", icon: Mic },
-  { label: "Knowledge Hub", path: "/trainer/knowledge-hub", icon: BookOpen },
   { label: "My Network", path: "/trainer/network", icon: Users },
   {
     label: "Training Opportunities",
@@ -50,9 +43,9 @@ const SIDEBAR_ITEMS = [
     icon: Briefcase,
   },
   {
-    label: "Browse & Hire Trainers",
-    path: "/trainer/trainers",
-    icon: Compass,
+    label: "Account & Privacy Settings",
+    path: "/trainer/settings",
+    icon: Settings,
   },
 ];
 
@@ -68,6 +61,10 @@ const APPROVAL_PILL = {
   rejected: {
     label: "Action Needed",
     className: "bg-rose-50 text-rose-700 border border-rose-200",
+  },
+  withdrawn: {
+    label: "Withdrawn",
+    className: "bg-slate-100 text-slate-600 border border-slate-200",
   },
 };
 
@@ -215,7 +212,6 @@ export default function TrainerLayout() {
   } catch {
     // ignore
   }
-  const canSwitchToIndividual = hasIndividualAccess(storedUser);
   const canSwitchToCorporate = hasCorporateMembership(storedUser);
   const statusPill =
     APPROVAL_PILL[trainer.approvalStatus] || APPROVAL_PILL.pending;
@@ -288,16 +284,6 @@ export default function TrainerLayout() {
           </Link>
         )}
 
-        {canSwitchToIndividual && (
-          <Link
-            to={getIndividualDestination(storedUser)}
-            className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 hover:text-primary transition-colors"
-          >
-            <User size={16} />
-            <span>Individual View</span>
-          </Link>
-        )}
-
         <button
           type="button"
           onClick={handleLogout}
@@ -364,16 +350,6 @@ export default function TrainerLayout() {
             Portfolio PDF
           </button>
 
-          {canSwitchToIndividual && (
-            <Link
-              to={getIndividualDestination(storedUser)}
-              className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 transition-colors"
-            >
-              <User size={14} />
-              Individual View
-            </Link>
-          )}
-
           {/* Profile Menu */}
           <div className="relative">
             <button
@@ -431,14 +407,12 @@ export default function TrainerLayout() {
                     Corporate Dashboard
                   </Link>
                 )}
-                {canSwitchToIndividual && (
-                  <Link
-                    to={getIndividualDestination(storedUser)}
-                    className="block px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-primary"
-                  >
-                    Individual View
-                  </Link>
-                )}
+                <Link
+                  to="/trainer/settings"
+                  className="block px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-primary"
+                >
+                  Account &amp; Privacy Settings
+                </Link>
                 <button
                   type="button"
                   onClick={handleLogout}

@@ -279,6 +279,32 @@ export const SPEAKING_STATUS_META = {
   },
 };
 
+/**
+ * Single shared helper for consistent Trainer experience display across
+ * directory cards and detailed profile modals (never mismatched).
+ */
+export function getTrainerExperienceSummary(trainer) {
+  const trainingYears = Math.max(
+    0,
+    Number(trainer?.trainingExperienceYears ?? 0) || 0
+  );
+  const totalYears = Math.max(
+    0,
+    Number(trainer?.totalExperienceYears ?? 0) || 0
+  );
+  const displayYears = trainingYears > 0 ? trainingYears : totalYears;
+  const displayLabel =
+    trainingYears > 0
+      ? `${trainingYears} yrs training exp`
+      : `${totalYears} yrs total exp`;
+  return {
+    trainingYears,
+    totalYears,
+    displayYears,
+    displayLabel,
+  };
+}
+
 export const KNOWLEDGE_HUB_RESOURCES = [
   {
     id: "kh-experiential-design",
@@ -428,3 +454,29 @@ export const ASSIGNMENT_APPLICATION_STATUS_META = {
     className: "bg-rose-50 text-rose-700 border-rose-200",
   },
 };
+
+/**
+ * Single shared helper for consistent Trainer experience display across
+ * directory cards and detailed profile modals (never mismatched).
+ */
+export function getTrainerExperienceSummary(trainer) {
+  const trainingYears = Math.max(
+    0,
+    Number(trainer?.trainingExperienceYears ?? 0) || 0
+  );
+  const totalYears = Math.max(
+    0,
+    Number(trainer?.totalExperienceYears ?? 0) || 0
+  );
+  const displayYears = trainingYears > 0 ? trainingYears : totalYears;
+  const displayLabel =
+    trainingYears > 0
+      ? `${trainingYears} yrs training exp`
+      : `${totalYears} yrs total exp`;
+  return {
+    trainingYears,
+    totalYears,
+    displayYears,
+    displayLabel,
+  };
+}

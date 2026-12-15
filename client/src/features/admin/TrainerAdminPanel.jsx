@@ -40,6 +40,7 @@ const APPROVAL_STYLES = {
   pending: "bg-amber-50 text-amber-800 border-amber-200",
   approved: "bg-emerald-50 text-emerald-700 border-emerald-200",
   rejected: "bg-rose-50 text-rose-700 border-rose-200",
+  withdrawn: "bg-slate-100 text-slate-600 border-slate-200",
 };
 
 function formatDate(val) {
@@ -64,6 +65,7 @@ export default function TrainerAdminPanel({ addToast, currentUser }) {
   });
   const [profilesLoading, setProfilesLoading] = useState(false);
   const [profileFilter, setProfileFilter] = useState("all");
+  const [showRejectedProfiles, setShowRejectedProfiles] = useState(false);
   const [profileSearch, setProfileSearch] = useState("");
 
   const [requirements, setRequirements] = useState([]);
@@ -141,6 +143,9 @@ export default function TrainerAdminPanel({ addToast, currentUser }) {
   const filteredProfiles = useMemo(() => {
     const q = profileSearch.trim().toLowerCase();
     return profiles.filter((t) => {
+      if (profileFilter === "all" && !showRejectedProfiles && t.approvalStatus === "rejected") {
+        return false;
+      }
       if (profileFilter !== "all" && t.approvalStatus !== profileFilter) {
         return false;
       }
@@ -152,7 +157,7 @@ export default function TrainerAdminPanel({ addToast, currentUser }) {
       }
       return true;
     });
-  }, [profiles, profileFilter, profileSearch]);
+  }, [profiles, profileFilter, showRejectedProfiles, profileSearch]);
 
   const filteredRequirements = useMemo(() => {
     const q = reqSearch.trim().toLowerCase();
@@ -390,8 +395,8 @@ export default function TrainerAdminPanel({ addToast, currentUser }) {
               />
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
-              {["all", "pending", "approved", "rejected"].map((st) => (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {["all", "pending", "approved"].map((st) => (
                 <button
                   key={st}
                   type="button"
@@ -405,6 +410,27 @@ export default function TrainerAdminPanel({ addToast, currentUser }) {
                   {st}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !showRejectedProfiles;
+                  setShowRejectedProfiles(next);
+                  if (!next && profileFilter === "rejected") {
+                    setProfileFilter("all");
+                  } else if (next) {
+                    setProfileFilter("rejected");
+                  }
+                }}
+                className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider border cursor-pointer transition-all ${
+                  showRejectedProfiles || profileFilter === "rejected"
+                    ? "bg-rose-600 text-white border-rose-600"
+                    : "bg-white text-slate-500 border-slate-200 hover:border-rose-300 hover:text-rose-600"
+                }`}
+              >
+                {showRejectedProfiles || profileFilter === "rejected"
+                  ? "Hide Rejected"
+                  : `Show Rejected (${profileCounts.rejected || 0})`}
+              </button>
             </div>
           </div>
 

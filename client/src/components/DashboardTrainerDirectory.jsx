@@ -20,6 +20,7 @@ import { api } from "../services/api.js";
 import {
   DELIVERY_MODES,
   getBadgeMeta,
+  getTrainerExperienceSummary,
   TRAINER_POSITIONING,
   TRAINER_SPECIALIZATIONS,
 } from "../config/trainerNetworkConfig.js";
@@ -219,39 +220,20 @@ export default function DashboardTrainerDirectory({
 
   return (
     <div className="space-y-6">
-      {/* Header & Primary CTA */}
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <span className="text-[10px] font-black uppercase tracking-[0.25em] text-[#0A66C2] block mb-1">
-            myHRSG TalentX Directory
+            Corporate Trainers Directory
           </span>
           <h1 className="text-2xl sm:text-3xl font-serif font-bold text-slate-900">
-            Available Corporate Trainers
+            Trainers
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 mt-1">
-            Browse approved, active facilitators across specializations and submit curated training inquiries through myHRSG.
+            Browse approved, active corporate trainers across specializations and delivery formats.
           </p>
         </div>
-
-        <button
-          type="button"
-          disabled={!canSubmitHire}
-          onClick={() => openHireModal(null)}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#0A66C2] text-white text-xs font-bold hover:bg-[#08529b] disabled:opacity-50 disabled:cursor-not-allowed transition-colors shrink-0 cursor-pointer"
-        >
-          <Plus size={15} />
-          Submit Custom Training Requirement
-        </button>
       </div>
-
-      {!canSubmitHire && (
-        <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs sm:text-sm text-amber-900">
-          <AlertCircle size={18} className="text-amber-600 shrink-0 mt-0.5" />
-          <span>
-            You can browse verified trainers below. Submitting hire inquiries becomes available once your organisation&apos;s membership status is Active.
-          </span>
-        </div>
-      )}
 
       {feedback && !hireModal && (
         <div
@@ -420,7 +402,7 @@ export default function DashboardTrainerDirectory({
                       <span>{t.city}</span>
                       <span className="text-slate-300">&bull;</span>
                       <span>
-                        {t.trainingExperienceYears || t.totalExperienceYears || 0} yrs exp
+                        {getTrainerExperienceSummary(t).displayLabel}
                       </span>
                     </p>
                   </div>
@@ -463,21 +445,13 @@ export default function DashboardTrainerDirectory({
                 </p>
               </div>
 
-              <div className="pt-4 border-t border-slate-100 grid grid-cols-2 gap-2.5">
+              <div className="pt-4 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setPortfolioTrainer(t)}
-                  className="px-3 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 transition-colors cursor-pointer"
+                  className="w-full px-3 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-[#0A66C2] transition-colors cursor-pointer"
                 >
                   View Portfolio
-                </button>
-                <button
-                  type="button"
-                  disabled={!canSubmitHire}
-                  onClick={() => openHireModal(t)}
-                  className="px-3 py-2.5 rounded-xl bg-[#0A66C2] text-white text-xs font-bold hover:bg-[#08529b] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                >
-                  Hire / Request
                 </button>
               </div>
             </div>
@@ -545,26 +519,31 @@ export default function DashboardTrainerDirectory({
               </div>
             )}
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-slate-50 rounded-2xl p-4 text-xs">
-              <div>
-                <span className="text-slate-400 block">Total Experience</span>
-                <span className="font-bold text-slate-900">
-                  {portfolioTrainer.totalExperienceYears ?? 0} Years
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-400 block">Training Experience</span>
-                <span className="font-bold text-slate-900">
-                  {portfolioTrainer.trainingExperienceYears ?? 0} Years
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-400 block">Delivery Modes</span>
-                <span className="font-bold text-slate-900">
-                  {(portfolioTrainer.deliveryModes || []).join(", ") || "Online"}
-                </span>
-              </div>
-            </div>
+            {(() => {
+              const exp = getTrainerExperienceSummary(portfolioTrainer);
+              return (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-slate-50 rounded-2xl p-4 text-xs">
+                  <div>
+                    <span className="text-slate-400 block">Training Experience</span>
+                    <span className="font-bold text-slate-900">
+                      {exp.trainingYears} Years
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Total Experience</span>
+                    <span className="font-bold text-slate-900">
+                      {exp.totalYears} Years
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Delivery Modes</span>
+                    <span className="font-bold text-slate-900">
+                      {(portfolioTrainer.deliveryModes || []).join(", ") || "Online"}
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
 
             {portfolioTrainer.bio && (
               <div>
@@ -676,19 +655,6 @@ export default function DashboardTrainerDirectory({
                     <Linkedin size={14} className="text-[#0A66C2]" />
                     LinkedIn Profile
                   </a>
-                )}
-                {canSubmitHire && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const chosen = portfolioTrainer;
-                      setPortfolioTrainer(null);
-                      openHireModal(chosen);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#0A66C2] text-white text-xs font-bold hover:bg-[#08529b] cursor-pointer"
-                  >
-                    Hire / Request This Trainer
-                  </button>
                 )}
               </div>
 

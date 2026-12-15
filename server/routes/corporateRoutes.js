@@ -13,6 +13,8 @@ import {
   updateCorporateRequest,
   getCorporateApprovedTrainers,
   submitCorporateHireTrainerRequest,
+  getCorporateDirectory,
+  getCorporateNetworking,
 } from "../controllers/corporateController.js";
 import {
   isAuth,
@@ -71,6 +73,20 @@ router.post(
   isAuth,
   isCorporateMember,
   submitCorporateHireTrainerRequest
+);
+
+// Corporate Partner Directory & Peer Organisation Networking
+router.get(
+  "/directory",
+  isAuth,
+  isCorporateMember,
+  getCorporateDirectory
+);
+router.get(
+  "/networking",
+  isAuth,
+  isCorporateMember,
+  getCorporateNetworking
 );
 
 // Organisation profile & representative management (Corporate Account Admin only)

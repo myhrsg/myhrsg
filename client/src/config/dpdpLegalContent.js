@@ -153,6 +153,118 @@ export const DPDP_LEGAL_DOCS = {
       },
     ],
   },
+  "individual-privacy-notice": {
+    slug: "individual-privacy-notice",
+    path: "/legal/individual-privacy-notice",
+    shortLabel: "Privacy Notice",
+    title: "Individual Membership Privacy Notice",
+    category: "Individual Membership — DPDP Act Notice",
+    updatedAt: "16 December 2026",
+    intro:
+      "This Privacy Notice explains how myHRSG collects, verifies, uses, stores, and protects personal information submitted by Individual Membership applicants and community members in accordance with the Digital Personal Data Protection Act, 2023 (DPDP Act).",
+    sections: [
+      {
+        heading: "1. Identity & Contact of Data Fiduciary",
+        body: "myHRSG acts as the Data Fiduciary for personal data collected through www.myhrsg.org/membership and member portal workflows. For privacy inquiries or Data Principal requests, contact hello@myhrsg.org.",
+      },
+      {
+        heading: "2. Categories of Personal Data Collected",
+        body: "We collect mandatory application and identity attributes submitted by you: Full Name, Email Address, Date of Birth, Organisation / Company Name, Designation / Title, City, Pincode, LinkedIn Profile URL, and auditable DPDP consent choices.",
+      },
+      {
+        heading: "3. Specific & Lawful Purposes of Processing",
+        body: "Personal data is processed to verify email ownership via OTP, evaluate Individual Membership applications for community integrity, manage member portal access and event registrations, and issue administrative membership status notifications.",
+      },
+      {
+        heading: "4. Consent & Freedom to Choose",
+        body: "Consent for Privacy Notice acknowledgement is mandatory to review and provision your membership account. Separate choices apply for Public Member Directory visibility and optional Marketing Communications.",
+      },
+      {
+        heading: "5. Email Verification & Anti-Duplication Checks",
+        body: "During registration, your email address is verified against existing accounts to prevent duplicate records and ensure returning users are directed smoothly to OTP sign-in.",
+      },
+      {
+        heading: "6. Administrative Review & Verification",
+        body: "Applications are reviewed by authorised myHRSG administrators before individual community access is activated. Submitted details remain in Pending Review until explicitly accepted.",
+      },
+      {
+        heading: "7. Visibility & Public Profile Controls",
+        body: "Where you select Yes to Public Member Profile publication, only approved non-sensitive professional details (such as Name, Company, Designation, City, and LinkedIn link) may be displayed inside verified community directories after approval. Sensitive contact details and Date of Birth are excluded.",
+      },
+      {
+        heading: "8. Optional Marketing & Ecosystem Communications",
+        body: "Promotional emails, partner highlights, and newsletter updates are sent only when you affirmatively opt in via the unchecked-by-default Marketing Communications preference.",
+      },
+      {
+        heading: "9. Sharing with Authorised Service Providers",
+        body: "We do not sell personal data. Authorised infrastructure providers (cloud hosting, transactional email delivery, and authenticated asset storage) process data strictly under confidentiality and service-delivery instructions.",
+      },
+      {
+        heading: "10. Retention Duration & Minimisation",
+        body: "Member records are retained while your membership remains active or pending review. Consent records and deletion audit logs preserve minimal statutory accountability metadata without retaining superseded profile content.",
+      },
+      {
+        heading: "11. Security & Access Safeguards",
+        body: "myHRSG applies passwordless OTP authentication, token versioning for immediate session revocation, role-based access controls, and encrypted transport to safeguard member information.",
+      },
+      {
+        heading: "12. Data Principal Rights Under DPDP Act 2023",
+        body: "You have the right to access a summary of personal data processed, correct or update inaccurate profile fields, withdraw optional consents, register a grievance, or permanently delete your myHRSG account via Profile Settings or hello@myhrsg.org.",
+      },
+      {
+        heading: "13. Policy Updates & Versioning",
+        body: "Material updates to this notice are versioned with effective dates and logged against future consent captures.",
+      },
+    ],
+  },
+  "individual-public-profile": {
+    slug: "individual-public-profile",
+    path: "/legal/individual-public-profile",
+    shortLabel: "Public Member Profile",
+    title: "Permission to Publish Your Individual Member Profile",
+    category: "Individual Membership — Separate Consent Choice",
+    updatedAt: "16 December 2026",
+    intro:
+      "This separate permission lets you decide whether your approved professional member card may appear in myHRSG community directories upon application acceptance.",
+    sections: [
+      {
+        heading: "1. Separate Choice Without Penalty",
+        body: "Selecting No will not prevent you from submitting an Individual Membership application or attending member events. You may choose Yes or No freely.",
+      },
+      {
+        heading: "2. What May Be Shown If Approved & Published",
+        body: "If you choose Yes and an administrator approves your application, your Name, Company, Designation, City, and LinkedIn profile URL may be showcased in community member listings. Your Email Address, Date of Birth, and Pincode are never publicly listed.",
+      },
+      {
+        heading: "3. Withdrawing Publication Permission",
+        body: "You can withdraw or update profile visibility at any time from your Member Profile settings or by contacting hello@myhrsg.org.",
+      },
+    ],
+  },
+  "individual-marketing-consent": {
+    slug: "individual-marketing-consent",
+    path: "/legal/individual-marketing-consent",
+    shortLabel: "Marketing Updates",
+    title: "Individual Marketing and Promotional Communications Preference",
+    category: "Individual Membership — Optional Consent",
+    updatedAt: "16 December 2026",
+    intro:
+      "This optional preference covers community newsletters, curated HR summit invitations, partner showcases, and promotional highlights sent by myHRSG.",
+    sections: [
+      {
+        heading: "1. Opt-In Only (Unchecked by Default)",
+        body: "Leaving this preference unchecked means myHRSG will not include your email in promotional campaigns. An unticked box is never treated as permission.",
+      },
+      {
+        heading: "2. Transactional Communications Remain Independent",
+        body: "Essential account communications—such as OTP login codes, application approval decisions, and event registration confirmations—continue regardless of marketing preference.",
+      },
+      {
+        heading: "3. Withdraw Anytime",
+        body: "You can change or withdraw promotional preference anytime in your Member Profile Account & Privacy settings or via hello@myhrsg.org.",
+      },
+    ],
+  },
 };
 
 export const getLegalDoc = (slug) => DPDP_LEGAL_DOCS[slug] || null;

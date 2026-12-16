@@ -3,6 +3,7 @@ import { OrganisationMember } from "../models/OrganisationMember.js";
 import { TrainerProfile } from "../models/TrainerProfile.js";
 import "../models/Organisation.js";
 import { transporter, EMAIL_FROM } from "../config/email.js";
+import { recordConsentBundle } from "./consentController.js";
 import jwt from "jsonwebtoken";
 
 // Helper to safely fetch trainer profile summary without disrupting individual auth
@@ -373,9 +374,14 @@ export const verifyOTP = async (req, res) => {
       console.error("Corporate invite activation error:", inviteErr.message);
     }
 
-    // Issue final 1-day session token
+    // Issue final 30-day session token
     const finalToken = jwt.sign(
-      { id: user._id, role: user.role, isMainAdmin: user.isMainAdmin || false },
+      {
+        id: user._id,
+        role: user.role,
+        isMainAdmin: user.isMainAdmin || false,
+        tokenVersion: user.tokenVersion || 0,
+      },
       process.env.JWT_SECRET,
       { expiresIn: "30d" }
     );
@@ -417,6 +423,10 @@ export const verifyOTP = async (req, res) => {
         position: user.position,
         createdAt: user.createdAt,
         linkedin: user.linkedin,
+        applicationReference: user.applicationReference || "",
+        privacyNoticeAccepted: Boolean(user.privacyNoticeAccepted),
+        publicProfileConsent: Boolean(user.publicProfileConsent),
+        marketingConsent: Boolean(user.marketingConsent),
         corporateMemberships,
         trainerProfile,
       },
@@ -681,11 +691,270 @@ export const getMe = async (req, res) => {
         position: user.position,
         createdAt: user.createdAt,
         linkedin: user.linkedin,
+        applicationReference: user.applicationReference || "",
+        privacyNoticeAccepted: Boolean(user.privacyNoticeAccepted),
+        publicProfileConsent: Boolean(user.publicProfileConsent),
+        marketingConsent: Boolean(user.marketingConsent),
         corporateMemberships,
         trainerProfile,
       },
     });
   } catch (error) {
     res.status(500).json({ error: error.message });
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Form-First Individual Registration (Pre-OTP + Verified Submission)
+// ─────────────────────────────────────────────────────────────────────────────
+const IND_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const IND_LINKEDIN_REGEX =
+  /^https?:\/\/(www\.)?linkedin\.com\/(in|company)\/[A-Za-z0-9._~:/?#[\]@!$&'()*+,;=%-]+$/i;
+const IND_PINCODE_REGEX = /^[1-9][0-9]{5}$|^[A-Za-z0-9\s-]{4,10}$/;
+
+const validateIndividualApplicationBody = (body) => {
+  const errors = {};
+  const name = String(body.name || "").trim();
+  const email = String(body.email || "").trim().toLowerCase();
+  const dob = String(body.dob || "").trim();
+  const company = String(body.company || "").trim();
+  const position = String(body.position || "").trim();
+  const city = String(body.city || "").trim();
+  const pincode = String(body.pincode || "").trim();
+  const linkedin = String(body.linkedin || "").trim();
+
+  if (!name) errors.name = "Full Name is required.";
+  if (!email || !IND_EMAIL_REGEX.test(email)) {
+    errors.email = "A valid Email address is required.";
+  }
+  if (!dob) errors.dob = "Date of Birth is required.";
+  if (!company) errors.company = "Company Name is required.";
+  if (!position) errors.position = "Position / Title is required.";
+  if (!city) errors.city = "City is required.";
+  if (!pincode || !IND_PINCODE_REGEX.test(pincode)) {
+    errors.pincode = "Please enter a valid 6-digit Indian pincode or postal code.";
+  }
+  if (!linkedin || !IND_LINKEDIN_REGEX.test(linkedin)) {
+    errors.linkedin =
+      "Please enter a valid LinkedIn profile URL (e.g. https://linkedin.com/in/username).";
+  }
+  if (body.privacyNoticeAccepted !== true) {
+    errors.privacyNoticeAccepted =
+      "You must acknowledge the Individual Membership Privacy Notice.";
+  }
+  if (typeof body.publicProfileConsent !== "boolean") {
+    errors.publicProfileConsent =
+      "Please choose Yes or No for Public Member Profile permission.";
+  }
+
+  return {
+    errors,
+    firstError: Object.values(errors)[0] || null,
+    cleaned: {
+      name,
+      email,
+      dob,
+      company,
+      position,
+      city,
+      pincode,
+      linkedin,
+      privacyNoticeAccepted: body.privacyNoticeAccepted === true,
+      publicProfileConsent: body.publicProfileConsent === true,
+      marketingConsent: body.marketingConsent === true,
+    },
+  };
+};
+
+export const checkEmailExists = async (req, res) => {
+  try {
+    const email = String(req.body?.email || "").trim().toLowerCase();
+    if (!email || !IND_EMAIL_REGEX.test(email)) {
+      return res.status(400).json({ error: "Valid email address is required." });
+    }
+    const existing = await User.findOne({ email }).select("_id role status").lean();
+    res.json({ exists: Boolean(existing) });
+  } catch (error) {
+    res.status(500).json({ error: "Failed to verify email availability." });
+  }
+};
+
+export const sendIndividualPreOtp = async (req, res) => {
+  try {
+    const validation = validateIndividualApplicationBody(req.body || {});
+    if (validation.firstError) {
+      return res.status(400).json({
+        error: validation.firstError,
+        errors: validation.errors,
+      });
+    }
+
+    const { email, name } = validation.cleaned;
+    const existing = await User.findOne({ email }).select("_id").lean();
+    if (existing) {
+      return res.status(409).json({
+        exists: true,
+        error: "An account with this email already exists — please sign in to continue.",
+      });
+    }
+
+    const otp = generateOTP();
+    const preOtpToken = jwt.sign(
+      { type: "pre_individual_otp", email, otp },
+      process.env.JWT_SECRET,
+      { expiresIn: "15m" }
+    );
+
+    await transporter
+      .sendMail({
+        from: EMAIL_FROM,
+        to: email,
+        subject: `${otp} is your myHRSG application verification code`,
+        text: `Hi ${name},\n\nYour email verification code to submit your myHRSG Individual Membership application is: ${otp}\n\nThis code expires in 15 minutes.\n\n– Team myHRSG`,
+        html: getOtpTemplate(name, otp),
+      })
+      .catch((err) => console.error("Individual pre-OTP email error:", err));
+
+    res.json({
+      message: `A 6-digit verification code has been sent to ${email}.`,
+      preOtpToken,
+    });
+  } catch (error) {
+    console.error("sendIndividualPreOtp error:", error);
+    res.status(500).json({ error: "Failed to send verification code." });
+  }
+};
+
+export const registerIndividualWithOtp = async (req, res) => {
+  try {
+    const { preOtpToken, otp } = req.body || {};
+    if (!preOtpToken || !otp) {
+      return res.status(400).json({ error: "Verification token and 6-digit OTP are required." });
+    }
+
+    let decoded;
+    try {
+      decoded = jwt.verify(preOtpToken, process.env.JWT_SECRET);
+    } catch {
+      return res.status(400).json({ error: "Verification code expired. Please request a new code." });
+    }
+
+    const validation = validateIndividualApplicationBody(req.body || {});
+    if (validation.firstError) {
+      return res.status(400).json({
+        error: validation.firstError,
+        errors: validation.errors,
+      });
+    }
+
+    const { cleaned } = validation;
+    if (
+      decoded.type !== "pre_individual_otp" ||
+      decoded.email !== cleaned.email ||
+      String(decoded.otp) !== String(otp).trim()
+    ) {
+      return res.status(400).json({ error: "Invalid verification code." });
+    }
+
+    const existing = await User.findOne({ email: cleaned.email }).select("_id").lean();
+    if (existing) {
+      return res.status(409).json({
+        exists: true,
+        error: "An account with this email already exists — please sign in to continue.",
+      });
+    }
+
+    const applicationReference = `HRSG-IND-${Date.now().toString(36).toUpperCase()}`;
+
+    const user = await User.create({
+      name: cleaned.name,
+      email: cleaned.email,
+      dob: new Date(cleaned.dob),
+      company: cleaned.company,
+      position: cleaned.position,
+      city: cleaned.city,
+      pincode: cleaned.pincode,
+      linkedin: cleaned.linkedin,
+      role: "member",
+      status: "pending",
+      profileComplete: true,
+      isEmailVerified: true,
+      applicationReference,
+      privacyNoticeAccepted: true,
+      publicProfileConsent: cleaned.publicProfileConsent,
+      marketingConsent: cleaned.marketingConsent === true,
+      consentUpdatedAt: new Date(),
+    });
+
+    await recordConsentBundle({
+      accountId: user._id,
+      accountType: "individual",
+      actorUserId: user._id,
+      email: user.email,
+      name: user.name,
+      captureSource: "individual_membership_form",
+      privacyNoticeAccepted: true,
+      publicProfileConsent: cleaned.publicProfileConsent,
+      marketingConsent: cleaned.marketingConsent === true,
+      metadata: { applicationReference },
+    });
+
+    transporter
+      .sendMail({
+        from: EMAIL_FROM,
+        to: "myhrsg0@gmail.com, hello@myhrsg.org",
+        subject: `New Individual Membership Application: ${user.name} (${applicationReference})`,
+        text: [
+          `New Form-First Individual Membership Application`,
+          `Reference: ${applicationReference}`,
+          `Name: ${user.name}`,
+          `Email: ${user.email}`,
+          `Company / Position: ${user.company} — ${user.position}`,
+          `City / Pincode: ${user.city} - ${user.pincode}`,
+          `LinkedIn: ${user.linkedin}`,
+          `Public Profile Consent: ${cleaned.publicProfileConsent ? "Granted" : "Declined"}`,
+          `Marketing Opt-In: ${cleaned.marketingConsent ? "Granted" : "Declined"}`,
+        ].join("\n"),
+      })
+      .catch((err) => console.error("Individual admin alert error:", err));
+
+    const finalToken = jwt.sign(
+      {
+        id: user._id,
+        role: user.role,
+        isMainAdmin: false,
+        tokenVersion: user.tokenVersion || 0,
+      },
+      process.env.JWT_SECRET,
+      { expiresIn: "30d" }
+    );
+
+    res.status(201).json({
+      message: "Your Individual Membership application has been submitted.",
+      applicationReference,
+      token: finalToken,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        status: user.status,
+        isProfileComplete: true,
+        dob: user.dob,
+        city: user.city,
+        pincode: user.pincode,
+        company: user.company,
+        position: user.position,
+        linkedin: user.linkedin,
+        createdAt: user.createdAt,
+        applicationReference,
+        privacyNoticeAccepted: true,
+        publicProfileConsent: cleaned.publicProfileConsent,
+        marketingConsent: cleaned.marketingConsent === true,
+      },
+    });
+  } catch (error) {
+    console.error("registerIndividualWithOtp error:", error);
+    res.status(500).json({ error: "Failed to complete registration." });
   }
 };

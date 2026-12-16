@@ -3,8 +3,10 @@ import { Organisation } from "../models/Organisation.js";
 import { OrganisationMember } from "../models/OrganisationMember.js";
 import { CorporateOpportunity } from "../models/CorporateOpportunity.js";
 import { CorporateRequest } from "../models/CorporateRequest.js";
+import { ConnectionRequest, CONNECTION_STATUSES } from "../models/ConnectionRequest.js";
 import { User } from "../models/User.js";
 import { transporter, EMAIL_FROM } from "../config/email.js";
+import { recordConsentBundle } from "./consentController.js";
 import {
   ensureStarterOpportunities,
   logCorporateActivity,
@@ -233,6 +235,18 @@ const provisionCorpAdminAndOrganisation = async ({
 
   await corpAdminMember.populate("userId", "name email position profileImage");
 
+  await recordConsentBundle({
+    accountId: organisation._id,
+    accountType: "corporate_org",
+    actorUserId: actorUser?._id || corpAdminMember.userId?._id,
+    email: normalizedEmail,
+    name: trimmedCompany,
+    captureSource: "corporate_onboarding",
+    privacyNoticeAccepted: Boolean(privacyNoticeAccepted),
+    publicProfileConsent: Boolean(publicProfileConsent),
+    marketingConsent: Boolean(marketingConsent),
+  });
+
   await logCorporateActivity({
     organisationId: organisation._id,
     actorUserId: actorUser?._id || null,
@@ -293,6 +307,10 @@ export const getAdminInquiries = async (req, res) => {
         message: inq.message || "",
         status: inq.status || "new",
         adminNotes: inq.adminNotes || "",
+        privacyNoticeAccepted: Boolean(inq.privacyNoticeAccepted),
+        publicProfileConsent: Boolean(inq.publicProfileConsent),
+        marketingConsent: Boolean(inq.marketingConsent),
+        consentUpdatedAt: inq.consentUpdatedAt || null,
         onboardedOrganisation: inq.onboardedOrganisationId
           ? {
               id: inq.onboardedOrganisationId._id.toString(),
@@ -441,6 +459,7 @@ export const createOrganisationDirect = async (req, res) => {
       validFrom,
       validUntil,
       maxRepresentatives,
+      categories,
     } = req.body;
 
     if (
@@ -579,6 +598,7 @@ export const updateAdminOrganisation = async (req, res) => {
       validFrom,
       validUntil,
       maxRepresentatives,
+      categories,
     } = req.body;
 
     const org = await Organisation.findById(orgId);
@@ -627,6 +647,11 @@ export const updateAdminOrganisation = async (req, res) => {
     if (parsedFrom.provided) org.validFrom = parsedFrom.value;
     if (parsedUntil.provided) org.validUntil = parsedUntil.value;
     if (parsedMaxReps.provided) org.maxRepresentatives = parsedMaxReps.value;
+    if (Array.isArray(categories)) {
+      org.categories = Array.from(
+        new Set(categories.map((c) => String(c || "").trim()).filter(Boolean))
+      );
+    }
 
     await org.save();
 
@@ -1039,5 +1064,139 @@ export const updateAdminOpportunity = async (req, res) => {
   } catch (error) {
     console.error("updateAdminOpportunity error:", error);
     res.status(500).json({ error: "Failed to update opportunity." });
+  }
+};
+
+// GET /api/corporate/admin/connections
+export const getAdminConnectionRequests = async (req, res) => {
+  try {
+    const { status, search } = req.query;
+    const filter = {};
+    if (status && status !== "all") {
+      filter.status = status;
+    }
+
+    let requests = await ConnectionRequest.find(filter)
+      .sort({ createdAt: -1 })
+      .populate("requesterOrganisationId", "name tier")
+      .populate("requesterUserId", "name email")
+      .lean();
+
+    if (search && String(search).trim()) {
+      const q = String(search).trim().toLowerCase();
+      requests = requests.filter((r) =>
+        [
+          r.targetName,
+          r.requesterOrganisationId?.name,
+          r.requesterUserId?.name,
+          r.requesterUserId?.email,
+          r.purposeMessage,
+        ]
+          .filter(Boolean)
+          .some((val) => val.toLowerCase().includes(q))
+      );
+    }
+
+    res.json({
+      connections: requests.map((r) => ({
+        id: r._id.toString(),
+        requesterOrganisation: r.requesterOrganisationId
+          ? {
+              id: r.requesterOrganisationId._id.toString(),
+              name: r.requesterOrganisationId.name,
+              tier: r.requesterOrganisationId.tier,
+            }
+          : null,
+        requesterUser: r.requesterUserId
+          ? {
+              id: r.requesterUserId._id.toString(),
+              name: r.requesterUserId.name,
+              email: r.requesterUserId.email,
+            }
+          : null,
+        targetType: r.targetType,
+        targetId: r.targetId.toString(),
+        targetName: r.targetName,
+        purposeMessage: r.purposeMessage,
+        status: r.status,
+        adminInternalNotes: r.adminInternalNotes || "",
+        memberStatusNote: r.memberStatusNote || "",
+        auditLog: r.auditLog || [],
+        createdAt: r.createdAt,
+        updatedAt: r.updatedAt,
+      })),
+    });
+  } catch (error) {
+    console.error("getAdminConnectionRequests error:", error);
+    res.status(500).json({ error: "Failed to load connection requests." });
+  }
+};
+
+// PATCH /api/corporate/admin/connections/:connId
+export const updateAdminConnectionRequest = async (req, res) => {
+  try {
+    const { connId } = req.params;
+    const { status, adminInternalNotes, memberStatusNote } = req.body || {};
+
+    const conn = await ConnectionRequest.findById(connId)
+      .populate("requesterOrganisationId", "name")
+      .populate("requesterUserId", "name email");
+    if (!conn) {
+      return res.status(404).json({ error: "Connection request not found." });
+    }
+
+    if (status !== undefined) {
+      if (!CONNECTION_STATUSES.includes(status)) {
+        return res.status(400).json({ error: "Invalid connection request status." });
+      }
+      conn.status = status;
+    }
+    if (adminInternalNotes !== undefined) {
+      conn.adminInternalNotes = String(adminInternalNotes).trim();
+    }
+    if (memberStatusNote !== undefined) {
+      conn.memberStatusNote = String(memberStatusNote).trim();
+    }
+
+    conn.auditLog.push({
+      action: "status_updated",
+      status: conn.status,
+      actorUserId: req.user._id,
+      actorName: req.user.name,
+      note:
+        String(memberStatusNote || "").trim() ||
+        String(adminInternalNotes || "").trim() ||
+        `Status set to ${conn.status}`,
+      timestamp: new Date(),
+    });
+
+    await conn.save();
+
+    if (conn.requesterOrganisationId?._id) {
+      await logCorporateActivity({
+        organisationId: conn.requesterOrganisationId._id,
+        actorUserId: req.user._id,
+        actorName: req.user.name,
+        type: "connection_updated",
+        title: `Connection request (${conn.targetName}): ${conn.status}`,
+        description: conn.memberStatusNote || `Updated by ${req.user.name}`,
+        pillar: "networking",
+        status: conn.status === "Declined" ? "rejected" : "info",
+      });
+    }
+
+    res.json({
+      message: "Connection request updated.",
+      connection: {
+        id: conn._id.toString(),
+        status: conn.status,
+        adminInternalNotes: conn.adminInternalNotes,
+        memberStatusNote: conn.memberStatusNote,
+        auditLog: conn.auditLog,
+      },
+    });
+  } catch (error) {
+    console.error("updateAdminConnectionRequest error:", error);
+    res.status(500).json({ error: "Failed to update connection request." });
   }
 };

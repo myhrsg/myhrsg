@@ -15,6 +15,8 @@ import {
   submitCorporateHireTrainerRequest,
   getCorporateDirectory,
   getCorporateNetworking,
+  getMyCorporateConnections,
+  createCorporateConnectionRequest,
 } from "../controllers/corporateController.js";
 import {
   isAuth,
@@ -34,6 +36,8 @@ import {
   getAdminOpportunities,
   createAdminOpportunity,
   updateAdminOpportunity,
+  getAdminConnectionRequests,
+  updateAdminConnectionRequest,
 } from "../controllers/corporateAdminController.js";
 
 const router = Router();
@@ -88,6 +92,18 @@ router.get(
   isCorporateMember,
   getCorporateNetworking
 );
+router.get(
+  "/connections",
+  isAuth,
+  isCorporateMember,
+  getMyCorporateConnections
+);
+router.post(
+  "/connections",
+  isAuth,
+  isCorporateMember,
+  createCorporateConnectionRequest
+);
 
 // Organisation profile & representative management (Corporate Account Admin only)
 router.put(
@@ -134,5 +150,8 @@ router.patch("/admin/requests/:requestId", isAuth, isAdmin, updateAdminRequest);
 router.get("/admin/opportunities", isAuth, isAdmin, getAdminOpportunities);
 router.post("/admin/opportunities", isAuth, isAdmin, createAdminOpportunity);
 router.patch("/admin/opportunities/:oppId", isAuth, isAdmin, updateAdminOpportunity);
+
+router.get("/admin/connections", isAuth, isAdmin, getAdminConnectionRequests);
+router.patch("/admin/connections/:connId", isAuth, isAdmin, updateAdminConnectionRequest);
 
 export default router;

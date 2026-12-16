@@ -17,6 +17,7 @@ import configRoutes from "./configRoutes.js";
 import testimonialRoutes from "./testimonialRoutes.js";
 import corporateRoutes from "./corporateRoutes.js";
 import trainerRoutes from "./trainerRoutes.js";
+import consentRoutes from "./consentRoutes.js";
 
 const router = Router();
 
@@ -48,6 +49,7 @@ router.use("/config", configRoutes);
 router.use("/testimonials", testimonialRoutes);
 router.use("/corporate", corporateRoutes);
 router.use("/trainers", trainerRoutes);
+router.use("/dpdp", consentRoutes);
 
 // Cron Jobs (Vercel scheduled)
 router.use("/cron", cronRoutes);

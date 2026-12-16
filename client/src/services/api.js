@@ -122,8 +122,8 @@ export const api = {
     },
 
     // Display Sponsors (Logos)
-    getDisplaySponsors: async () => {
-        const res = await axios.get(`${API_URL}/display-sponsors`);
+    getDisplaySponsors: async (params = {}) => {
+        const res = await axios.get(`${API_URL}/display-sponsors`, { params });
         return res.data;
     },
     createDisplaySponsor: async (data) => {
@@ -386,6 +386,22 @@ export const api = {
         const res = await axios.get(`${API_URL}/corporate/networking`, { headers: getAuthHeader(), params });
         return res.data;
     },
+    getMyCorporateConnections: async () => {
+        const res = await axios.get(`${API_URL}/corporate/connections`, { headers: getAuthHeader() });
+        return res.data;
+    },
+    createCorporateConnectionRequest: async (data) => {
+        const res = await axios.post(`${API_URL}/corporate/connections`, data, { headers: getAuthHeader() });
+        return res.data;
+    },
+    getAdminConnectionRequests: async (params = {}) => {
+        const res = await axios.get(`${API_URL}/corporate/admin/connections`, { headers: getAuthHeader(), params });
+        return res.data;
+    },
+    updateAdminConnectionRequest: async (connId, data) => {
+        const res = await axios.patch(`${API_URL}/corporate/admin/connections/${connId}`, data, { headers: getAuthHeader() });
+        return res.data;
+    },
 
     // Super-Admin Corporate Membership Management
     getAdminCorporateInquiries: async (params = {}) => {
@@ -530,6 +546,44 @@ export const api = {
     },
     deleteTrainerAccount: async () => {
         const res = await axios.delete(`${API_URL}/trainers/account`, { headers: getAuthHeader() });
+        return res.data;
+    },
+
+    // Form-First Pre-OTP Registration, Account Deletion & DPDP Ledger
+    checkEmailExists: async (email) => {
+        const res = await axios.post(`${API_URL}/auth/check-email`, { email });
+        return res.data;
+    },
+    sendIndividualPreOtp: async (data) => {
+        const res = await axios.post(`${API_URL}/auth/individual-pre-otp`, data);
+        return res.data;
+    },
+    registerIndividualWithOtp: async (data) => {
+        const res = await axios.post(`${API_URL}/auth/individual-register`, data);
+        return res.data;
+    },
+    sendTrainerPreOtp: async (data) => {
+        const res = await axios.post(`${API_URL}/trainers/pre-otp`, data);
+        return res.data;
+    },
+    registerTrainerWithOtp: async (data) => {
+        const res = await axios.post(`${API_URL}/trainers/register-with-otp`, data);
+        return res.data;
+    },
+    requestAccountDeletionOtp: async () => {
+        const res = await axios.post(`${API_URL}/auth/request-delete-otp`, {}, { headers: getAuthHeader() });
+        return res.data;
+    },
+    deleteMyAccount: async (data) => {
+        const res = await axios.delete(`${API_URL}/auth/account`, { headers: getAuthHeader(), data });
+        return res.data;
+    },
+    getAdminDpdpConsents: async (params = {}) => {
+        const res = await axios.get(`${API_URL}/dpdp/admin/consents`, { headers: getAuthHeader(), params });
+        return res.data;
+    },
+    exportAdminDpdpMarketing: async (params = {}) => {
+        const res = await axios.get(`${API_URL}/dpdp/admin/export`, { headers: getAuthHeader(), params });
         return res.data;
     },
 };

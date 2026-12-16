@@ -17,6 +17,12 @@ const userSchema = new mongoose.Schema({
   profileComplete: { type: Boolean, default: false },
   status: { type: String, enum: ["pending", "accepted", "rejected"], default: "pending" },
   isEmailVerified: { type: Boolean, default: false },
+  applicationReference: { type: String, default: "", trim: true },
+  privacyNoticeAccepted: { type: Boolean, default: false },
+  publicProfileConsent: { type: Boolean, default: false },
+  marketingConsent: { type: Boolean, default: false },
+  consentUpdatedAt: { type: Date, default: null },
+  tokenVersion: { type: Number, default: 0 },
   otp: String,
   otpExpires: Date,
   createdAt: { type: Date, default: Date.now }

@@ -62,6 +62,7 @@ const trainerProfileSchema = new mongoose.Schema(
       index: true,
     },
     isProfilePublished: { type: Boolean, default: true },
+    applicationReference: { type: String, default: "", trim: true },
     adminReviewNotes: { type: String, default: "", trim: true },
     reviewedBy: {
       type: mongoose.Schema.Types.ObjectId,

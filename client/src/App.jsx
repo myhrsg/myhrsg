@@ -265,6 +265,18 @@ const AppContent = () => {
                 path="/legal/corporate-marketing-consent"
                 element={<DPDPLegalPage slug="corporate-marketing-consent" />}
               />
+              <Route
+                path="/legal/individual-privacy-notice"
+                element={<DPDPLegalPage slug="individual-privacy-notice" />}
+              />
+              <Route
+                path="/legal/individual-public-profile"
+                element={<DPDPLegalPage slug="individual-public-profile" />}
+              />
+              <Route
+                path="/legal/individual-marketing-consent"
+                element={<DPDPLegalPage slug="individual-marketing-consent" />}
+              />
               <Route path="/login" element={<Login />} />
               <Route path="/complete-profile" element={<CompleteProfile />} />
               <Route path="/profile" element={<Profile />} />

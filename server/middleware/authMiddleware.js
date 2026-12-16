@@ -15,7 +15,12 @@ export const isAdmin = async (req, res, next) => {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     
     const user = await User.findById(decoded.id);
-    if (!user || user.role !== "admin" || user.status !== "accepted") {
+    if (
+      !user ||
+      (decoded.tokenVersion ?? 0) !== (user.tokenVersion ?? 0) ||
+      user.role !== "admin" ||
+      user.status !== "accepted"
+    ) {
       return res.status(403).json({ error: "Access denied. Approved Admin privileges required." });
     }
 
@@ -37,7 +42,12 @@ export const isMainAdmin = async (req, res, next) => {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     
     const user = await User.findById(decoded.id);
-    if (!user || user.role !== "admin" || !user.isMainAdmin) {
+    if (
+      !user ||
+      (decoded.tokenVersion ?? 0) !== (user.tokenVersion ?? 0) ||
+      user.role !== "admin" ||
+      !user.isMainAdmin
+    ) {
       return res.status(403).json({ error: "Access denied. Main Admin privileges required." });
     }
 
@@ -59,8 +69,8 @@ export const isAuth = async (req, res, next) => {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     
     const user = await User.findById(decoded.id);
-    if (!user) {
-      return res.status(404).json({ error: "User not found." });
+    if (!user || (decoded.tokenVersion ?? 0) !== (user.tokenVersion ?? 0)) {
+      return res.status(401).json({ error: "Session expired or account removed." });
     }
 
     req.user = user;
@@ -83,8 +93,8 @@ export const isCorporateMember = async (req, res, next) => {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
       user = await User.findById(decoded.id);
-      if (!user) {
-        return res.status(404).json({ error: "User not found." });
+      if (!user || (decoded.tokenVersion ?? 0) !== (user.tokenVersion ?? 0)) {
+        return res.status(401).json({ error: "Session expired or account removed." });
       }
     }
 
@@ -129,8 +139,8 @@ export const isTrainer = async (req, res, next) => {
       const token = authHeader.split(" ")[1];
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
       user = await User.findById(decoded.id);
-      if (!user) {
-        return res.status(404).json({ error: "User not found." });
+      if (!user || (decoded.tokenVersion ?? 0) !== (user.tokenVersion ?? 0)) {
+        return res.status(401).json({ error: "Session expired or account removed." });
       }
     }
 

@@ -9,6 +9,7 @@ import {
   Eye,
   FileCheck2,
   Globe,
+  Handshake,
   Inbox,
   Mail,
   MapPin,
@@ -23,6 +24,8 @@ import {
 } from "lucide-react";
 import { api } from "../../services/api.js";
 import {
+  CONNECTION_STATUS_META,
+  CORPORATE_DIRECTORY_CATEGORIES,
   CORPORATE_REQUEST_TYPE_LABELS,
   CORPORATE_STATUS_META,
   ECOSYSTEM_PILLARS,
@@ -34,6 +37,7 @@ const SUB_TABS = [
   { id: "inquiries", label: "Inquiries & Onboarding", icon: Inbox },
   { id: "organisations", label: "Organisations & Profiles", icon: Building2 },
   { id: "requests", label: "Member Requests", icon: ClipboardList },
+  { id: "connections", label: "Connection Requests", icon: Handshake },
   { id: "opportunities", label: "Opportunities Manager", icon: Compass },
 ];
 
@@ -125,7 +129,13 @@ export default function CorporateAdminPanel({ addToast }) {
   const [opportunities, setOpportunities] = useState([]);
   const [oppsLoading, setOppsLoading] = useState(false);
 
+  const [connections, setConnections] = useState([]);
+  const [connectionsLoading, setConnectionsLoading] = useState(false);
+  const [connectionStatusFilter, setConnectionStatusFilter] = useState("all");
+  const [connectionSearch, setConnectionSearch] = useState("");
+
   // Modals
+  const [inquiryReviewModal, setInquiryReviewModal] = useState(null);
   const [onboardModal, setOnboardModal] = useState(null); // { mode: "inquiry" | "direct", inquiryId?, ...fields }
   const [onboardSaving, setOnboardSaving] = useState(false);
 
@@ -134,6 +144,9 @@ export default function CorporateAdminPanel({ addToast }) {
 
   const [reqModal, setReqModal] = useState(null); // selected request for review
   const [reqSaving, setReqSaving] = useState(false);
+
+  const [connModal, setConnModal] = useState(null);
+  const [connSaving, setConnSaving] = useState(false);
 
   const [oppModal, setOppModal] = useState(null); // null | { mode: "create" | "edit", ...fields }
   const [oppSaving, setOppSaving] = useState(false);
@@ -187,12 +200,25 @@ export default function CorporateAdminPanel({ addToast }) {
     }
   }, [addToast]);
 
+  const loadConnections = useCallback(async () => {
+    try {
+      setConnectionsLoading(true);
+      const data = await api.getAdminConnectionRequests();
+      setConnections(data.connections || []);
+    } catch (err) {
+      addToast(err?.response?.data?.error || "Failed to load connection requests.", "error");
+    } finally {
+      setConnectionsLoading(false);
+    }
+  }, [addToast]);
+
   useEffect(() => {
     loadInquiries();
     loadOrganisations();
     loadRequests();
     loadOpportunities();
-  }, [loadInquiries, loadOrganisations, loadRequests, loadOpportunities]);
+    loadConnections();
+  }, [loadInquiries, loadOrganisations, loadRequests, loadOpportunities, loadConnections]);
 
   // Filtered datasets
   const rejectedInquiryCount = useMemo(
@@ -352,6 +378,21 @@ export default function CorporateAdminPanel({ addToast }) {
           ? String(org.maxRepresentatives)
           : "",
       editReviewNotes: org.profileReviewNotes || "",
+      editCategories: Array.isArray(org.categories) ? org.categories : [],
+    });
+  };
+
+  const toggleOrgCategory = (cat) => {
+    setOrgModal((prev) => {
+      if (!prev) return prev;
+      const current = prev.editCategories || [];
+      const exists = current.includes(cat);
+      return {
+        ...prev,
+        editCategories: exists
+          ? current.filter((c) => c !== cat)
+          : [...current, cat],
+      };
     });
   };
 
@@ -367,6 +408,7 @@ export default function CorporateAdminPanel({ addToast }) {
         maxRepresentatives:
           orgModal.editMaxReps === "" ? null : Number(orgModal.editMaxReps),
         profileReviewNotes: orgModal.editReviewNotes,
+        categories: orgModal.editCategories || [],
       };
       if (overrideProfileStatus) {
         payload.profileStatus = overrideProfileStatus;
@@ -380,6 +422,36 @@ export default function CorporateAdminPanel({ addToast }) {
       addToast(err?.response?.data?.error || "Failed to update organisation.", "error");
     } finally {
       setOrgSaving(false);
+    }
+  };
+
+  // Handlers: Connection Requests
+  const openConnModal = (conn) => {
+    setConnModal({
+      ...conn,
+      editStatus: conn.status,
+      editInternalNotes: conn.adminInternalNotes || "",
+      editMemberNote: conn.memberStatusNote || "",
+    });
+  };
+
+  const handleSaveConnectionReview = async (e) => {
+    e.preventDefault();
+    if (!connModal || connSaving) return;
+    try {
+      setConnSaving(true);
+      const res = await api.updateAdminConnectionRequest(connModal.id, {
+        status: connModal.editStatus,
+        adminInternalNotes: connModal.editInternalNotes,
+        memberStatusNote: connModal.editMemberNote,
+      });
+      addToast(res?.message || "Connection request updated.", "success");
+      setConnModal(null);
+      loadConnections();
+    } catch (err) {
+      addToast(err?.response?.data?.error || "Failed to update connection request.", "error");
+    } finally {
+      setConnSaving(false);
     }
   };
 
@@ -682,6 +754,15 @@ export default function CorporateAdminPanel({ addToast }) {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setInquiryReviewModal(inq)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold hover:border-[#0A66C2] hover:text-[#0A66C2] transition-colors cursor-pointer"
+                      >
+                        <Eye size={14} />
+                        Inspect Inquiry
+                      </button>
+
                       {!isOnboarded && inq.status !== "rejected" && (
                         <button
                           type="button"
@@ -1013,7 +1094,133 @@ export default function CorporateAdminPanel({ addToast }) {
       )}
 
       {/* ============================================================ */}
-      {/* SUB-TAB 4: OPPORTUNITIES MANAGER                             */}
+      {/* SUB-TAB 4: ADMIN-ROUTED CONNECTION REQUESTS QUEUE            */}
+      {/* ============================================================ */}
+      {subTab === "connections" && (
+        <div className="space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-100 p-4 flex flex-col sm:flex-row gap-3 items-center justify-between shadow-sm">
+            <div className="relative w-full sm:max-w-sm">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={connectionSearch}
+                onChange={(e) => setConnectionSearch(e.target.value)}
+                placeholder="Search organisation, target, or purpose..."
+                className="w-full pl-9 pr-3 py-2 text-xs font-medium border border-slate-200 rounded-xl focus:outline-none focus:border-[#0A66C2]"
+              />
+            </div>
+
+            <select
+              value={connectionStatusFilter}
+              onChange={(e) => setConnectionStatusFilter(e.target.value)}
+              className="w-full sm:w-64 px-3 py-2 text-xs font-medium border border-slate-200 rounded-xl bg-white"
+            >
+              <option value="all">All Connection Statuses</option>
+              {Object.keys(CONNECTION_STATUS_META).map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {connectionsLoading ? (
+            <div className="bg-white rounded-[2rem] border border-slate-100 p-10 text-center text-xs font-bold text-slate-400">
+              Loading connection requests...
+            </div>
+          ) : (
+            (() => {
+              const filteredConns = connections.filter((c) => {
+                if (
+                  connectionStatusFilter !== "all" &&
+                  c.status !== connectionStatusFilter
+                ) {
+                  return false;
+                }
+                if (connectionSearch.trim()) {
+                  const q = connectionSearch.trim().toLowerCase();
+                  return [
+                    c.targetName,
+                    c.requesterOrganisation?.name,
+                    c.requesterUser?.name,
+                    c.requesterUser?.email,
+                    c.purposeMessage,
+                  ]
+                    .filter(Boolean)
+                    .some((v) => v.toLowerCase().includes(q));
+                }
+                return true;
+              });
+
+              if (filteredConns.length === 0) {
+                return (
+                  <div className="bg-white rounded-[2rem] border border-slate-100 p-10 text-center text-xs font-bold text-slate-400">
+                    No connection requests match the selected filters.
+                  </div>
+                );
+              }
+
+              return (
+                <div className="grid grid-cols-1 gap-4">
+                  {filteredConns.map((c) => {
+                    const meta =
+                      CONNECTION_STATUS_META[c.status] ||
+                      CONNECTION_STATUS_META.New;
+                    return (
+                      <div
+                        key={c.id}
+                        className="bg-white rounded-[2rem] border border-slate-100 p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                      >
+                        <div className="space-y-2 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase border ${meta.className}`}
+                            >
+                              {meta.label}
+                            </span>
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
+                              {c.targetType === "directory_partner"
+                                ? "Directory Partner"
+                                : "Peer Corporate Member"}
+                            </span>
+                            <span className="text-[11px] text-slate-400">
+                              {formatDate(c.createdAt)}
+                            </span>
+                          </div>
+
+                          <h4 className="font-serif text-lg font-bold text-slate-900">
+                            {c.requesterOrganisation?.name || "Organisation"} &rarr;{" "}
+                            {c.targetName}
+                          </h4>
+                          <p className="text-xs text-slate-600">
+                            Requested by{" "}
+                            <strong>{c.requesterUser?.name || "Rep"}</strong> (
+                            {c.requesterUser?.email || "—"})
+                          </p>
+                          <p className="text-xs text-slate-700 bg-slate-50 rounded-xl p-3 border border-slate-100">
+                            {c.purposeMessage}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => openConnModal(c)}
+                          className="px-4 py-2.5 rounded-xl bg-[#0A66C2] text-white text-xs font-bold hover:bg-[#08529b] shrink-0 cursor-pointer"
+                        >
+                          Manage Introduction
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()
+          )}
+        </div>
+      )}
+
+      {/* ============================================================ */}
+      {/* SUB-TAB 5: OPPORTUNITIES MANAGER                             */}
       {/* ============================================================ */}
       {subTab === "opportunities" && (
         <div className="space-y-4">
@@ -1347,12 +1554,347 @@ export default function CorporateAdminPanel({ addToast }) {
       )}
 
       {/* ============================================================ */}
-      {/* MODAL: ORGANISATION PROFILE MODERATION & TERMS               */}
+      {/* MODAL: INQUIRY FULL REVIEW (100% DATA + STICKY FOOTER)       */}
+      {/* ============================================================ */}
+      {inquiryReviewModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white rounded-[2rem] border border-slate-200 max-w-2xl w-full shadow-2xl overflow-hidden flex flex-col">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-start justify-between gap-4">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-wider text-[#0A66C2]">
+                  Corporate Membership Inquiry Review
+                </p>
+                <h3 className="font-serif text-xl font-bold text-slate-900 mt-0.5">
+                  {inquiryReviewModal.companyName}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInquiryReviewModal(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto overscroll-contain text-xs">
+              <div className="bg-slate-50 rounded-2xl border border-slate-100 p-4 space-y-2.5">
+                <h4 className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                  1. Personal &amp; Contact Details
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <span className="text-slate-400 block">Contact Name</span>
+                    <span className="font-bold text-slate-900">
+                      {inquiryReviewModal.contactName || "Not provided"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Designation</span>
+                    <span className="font-bold text-slate-900">
+                      {inquiryReviewModal.designation || "Not provided"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Work Email</span>
+                    <span className="font-bold text-slate-900 break-all">
+                      {inquiryReviewModal.workEmail || "Not provided"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Phone Number</span>
+                    <span className="font-bold text-slate-900">
+                      {inquiryReviewModal.phone || "Not provided"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-slate-50 rounded-2xl border border-slate-100 p-4 space-y-2.5">
+                <h4 className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                  2. Organisation &amp; Tier Preferences
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <span className="text-slate-400 block">Preferred Tier</span>
+                    <span className="font-bold text-slate-900">
+                      {getTierConfig(inquiryReviewModal.preferredTier)?.name ||
+                        inquiryReviewModal.preferredTier ||
+                        "Not provided"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">HR / Org Team Size</span>
+                    <span className="font-bold text-slate-900">
+                      {inquiryReviewModal.teamSize || "Not provided"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Review Status</span>
+                    <span className="font-bold uppercase text-slate-900">
+                      {inquiryReviewModal.status || "new"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-slate-50 rounded-2xl border border-slate-100 p-4 space-y-2">
+                <h4 className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                  3. Inquiry Message &amp; Goals
+                </h4>
+                <p className="text-slate-700 whitespace-pre-line">
+                  {inquiryReviewModal.message || "Not provided"}
+                </p>
+              </div>
+
+              <div className="bg-slate-50 rounded-2xl border border-slate-100 p-4 space-y-2">
+                <h4 className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                  4. Privacy &amp; DPDP Consent Choices
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <span className="text-slate-400 block">Privacy Notice</span>
+                    <span className="font-bold text-slate-900">
+                      {inquiryReviewModal.privacyNoticeAccepted
+                        ? "Acknowledged"
+                        : "Not Recorded"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Public Profile Auth</span>
+                    <span className="font-bold text-slate-900">
+                      {inquiryReviewModal.publicProfileConsent
+                        ? "Granted"
+                        : "Not Recorded"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Marketing Opt-In</span>
+                    <span className="font-bold text-slate-900">
+                      {inquiryReviewModal.marketingConsent
+                        ? "Opted In"
+                        : "Not Opted In / Declined"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-slate-50 rounded-2xl border border-slate-100 p-4 space-y-2">
+                <h4 className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                  5. Application History
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <span className="text-slate-400 block">Submitted On</span>
+                    <span className="font-semibold text-slate-800">
+                      {formatDate(inquiryReviewModal.createdAt)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Provisioned Organisation</span>
+                    <span className="font-semibold text-slate-800">
+                      {inquiryReviewModal.onboardedOrganisation
+                        ? inquiryReviewModal.onboardedOrganisation.name
+                        : "Not yet onboarded"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="px-6 py-4 border-t border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setInquiryReviewModal(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 cursor-pointer"
+              >
+                Close
+              </button>
+              {!inquiryReviewModal.onboardedOrganisation &&
+                inquiryReviewModal.status !== "rejected" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = inquiryReviewModal;
+                      setInquiryReviewModal(null);
+                      openOnboardFromInquiry(target);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0A66C2] text-white text-xs font-bold hover:bg-[#08529b] cursor-pointer"
+                  >
+                    <ShieldCheck size={14} />
+                    Approve &amp; Create Organisation
+                  </button>
+                )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================ */}
+      {/* MODAL: CONNECTION REQUEST REVIEW                             */}
+      {/* ============================================================ */}
+      {connModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={handleSaveConnectionReview}
+            className="bg-white rounded-[2rem] border border-slate-200 max-w-2xl w-full shadow-2xl overflow-hidden flex flex-col"
+          >
+            <div className="px-6 py-4 border-b border-slate-100 flex items-start justify-between gap-4">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-wider text-[#0A66C2]">
+                  Admin Connection Mediation
+                </p>
+                <h3 className="font-serif text-xl font-bold text-slate-900 mt-0.5">
+                  {connModal.requesterOrganisation?.name} &rarr; {connModal.targetName}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConnModal(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto overscroll-contain text-xs">
+              <div className="bg-slate-50 rounded-2xl border border-slate-100 p-4 space-y-2">
+                <p>
+                  <strong>Target Type:</strong>{" "}
+                  {connModal.targetType === "directory_partner"
+                    ? "Corporate Directory Partner"
+                    : "Peer Corporate Member"}
+                </p>
+                <p>
+                  <strong>Requester Contact:</strong>{" "}
+                  {connModal.requesterUser?.name || "Not provided"} (
+                  {connModal.requesterUser?.email || "Not provided"})
+                </p>
+                <div>
+                  <strong className="block mb-1">Member Purpose Message:</strong>
+                  <p className="p-3 rounded-xl bg-white border border-slate-200 text-slate-700 whitespace-pre-line">
+                    {connModal.purposeMessage}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Connection Status
+                </label>
+                <select
+                  value={connModal.editStatus}
+                  onChange={(e) =>
+                    setConnModal({ ...connModal, editStatus: e.target.value })
+                  }
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white"
+                >
+                  {Object.keys(CONNECTION_STATUS_META).map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Member-Visible Status Note
+                </label>
+                <textarea
+                  rows={2}
+                  value={connModal.editMemberNote}
+                  onChange={(e) =>
+                    setConnModal({ ...connModal, editMemberNote: e.target.value })
+                  }
+                  placeholder="Optional update shown to the requesting corporate representative..."
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Internal Admin Notes (Private — never shown to members)
+                </label>
+                <textarea
+                  rows={2}
+                  value={connModal.editInternalNotes}
+                  onChange={(e) =>
+                    setConnModal({
+                      ...connModal,
+                      editInternalNotes: e.target.value,
+                    })
+                  }
+                  placeholder="Internal introduction coordination notes..."
+                  className="w-full px-3 py-2 text-xs border border-amber-200 bg-amber-50/40 rounded-xl"
+                />
+              </div>
+
+              {connModal.auditLog?.length > 0 && (
+                <div className="bg-slate-50 rounded-2xl border border-slate-100 p-4 space-y-2">
+                  <h4 className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                    Audit History ({connModal.auditLog.length})
+                  </h4>
+                  <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                    {connModal.auditLog.map((entry, idx) => (
+                      <div
+                        key={idx}
+                        className="p-2 rounded-lg bg-white border border-slate-200 text-[11px]"
+                      >
+                        <span className="font-bold text-slate-900">
+                          {entry.status}
+                        </span>{" "}
+                        by {entry.actorName || "System"} on{" "}
+                        {formatDate(entry.timestamp)}
+                        {entry.note ? ` — ${entry.note}` : ""}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConnModal(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={connSaving}
+                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#0A66C2] text-white text-xs font-bold hover:bg-[#08529b] disabled:opacity-60 cursor-pointer"
+              >
+                <Send size={14} />
+                {connSaving ? "Saving..." : "Update Connection Status"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ============================================================ */}
+      {/* MODAL: ORGANISATION PROFILE MODERATION & TERMS (SCROLL + STICKY) */}
       {/* ============================================================ */}
       {orgModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-[2rem] border border-slate-200 max-w-2xl w-full p-6 shadow-xl space-y-5 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-start justify-between gap-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white rounded-[2rem] border border-slate-200 max-w-3xl w-full shadow-2xl overflow-hidden flex flex-col">
+            {/* Fixed Header */}
+            <div className="px-6 py-4 border-b border-slate-100 flex items-start justify-between gap-4">
               <div className="flex items-center gap-3">
                 {orgModal.logoUrl ? (
                   <img
@@ -1377,72 +1919,309 @@ export default function CorporateAdminPanel({ addToast }) {
                     >
                       {PROFILE_STATUS_LABELS[orgModal.profileStatus]}
                     </span>
-                    {orgModal.website && (
-                      <span className="inline-flex items-center gap-1">
-                        <Globe size={12} />
-                        {orgModal.website}
-                      </span>
-                    )}
+                    <span className="inline-flex items-center gap-1">
+                      <Globe size={12} />
+                      {orgModal.website || "Not provided"}
+                    </span>
                   </div>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setOrgModal(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
               >
                 <X size={18} />
               </button>
             </div>
 
-            {/* Company Profile Preview */}
-            <div className="bg-slate-50 rounded-2xl border border-slate-100 p-4 space-y-3 text-xs">
-              <div>
-                <p className="font-bold uppercase tracking-wider text-slate-400 text-[10px]">
-                  Company Introduction
-                </p>
-                <p className="text-slate-700 mt-1 whitespace-pre-line">
-                  {orgModal.description || "Not provided yet."}
-                </p>
+            {/* Independently Scrollable Body */}
+            <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto overscroll-contain">
+              {/* 1. Profile Content */}
+              <div className="bg-slate-50 rounded-2xl border border-slate-100 p-4 space-y-3 text-xs">
+                <h4 className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                  1. Organisation Profile &amp; Narrative Content
+                </h4>
+                <div>
+                  <p className="font-bold uppercase tracking-wider text-slate-400 text-[10px]">
+                    Company Introduction
+                  </p>
+                  <p className="text-slate-700 mt-1 whitespace-pre-line">
+                    {orgModal.description || "Not provided"}
+                  </p>
+                </div>
+                <div>
+                  <p className="font-bold uppercase tracking-wider text-slate-400 text-[10px]">
+                    Key HR Initiatives
+                  </p>
+                  <p className="text-slate-700 mt-1 whitespace-pre-line">
+                    {orgModal.hrInitiatives || "Not provided"}
+                  </p>
+                </div>
+                <div>
+                  <p className="font-bold uppercase tracking-wider text-slate-400 text-[10px]">
+                    Achievements &amp; Recognition
+                  </p>
+                  <p className="text-slate-700 mt-1 whitespace-pre-line">
+                    {orgModal.achievements || "Not provided"}
+                  </p>
+                </div>
               </div>
-              <div>
-                <p className="font-bold uppercase tracking-wider text-slate-400 text-[10px]">
-                  Key HR Initiatives
-                </p>
-                <p className="text-slate-700 mt-1 whitespace-pre-line">
-                  {orgModal.hrInitiatives || "Not provided yet."}
-                </p>
+
+              {/* 2. Supporting Links & Logo */}
+              <div className="bg-slate-50 rounded-2xl border border-slate-100 p-4 space-y-2 text-xs">
+                <h4 className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                  2. Supporting Assets &amp; Links
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <span className="text-slate-400 block">Official Website</span>
+                    {orgModal.website ? (
+                      <a
+                        href={
+                          orgModal.website.startsWith("http")
+                            ? orgModal.website
+                            : `https://${orgModal.website}`
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-bold text-[#0A66C2] hover:underline break-all"
+                      >
+                        {orgModal.website}
+                      </a>
+                    ) : (
+                      <span className="text-slate-600">Not provided</span>
+                    )}
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Corporate Logo</span>
+                    {orgModal.logoUrl ? (
+                      <a
+                        href={orgModal.logoUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-bold text-[#0A66C2] hover:underline"
+                      >
+                        Open Uploaded Logo
+                      </a>
+                    ) : (
+                      <span className="text-slate-600">Not provided</span>
+                    )}
+                  </div>
+                </div>
               </div>
-              <div>
-                <p className="font-bold uppercase tracking-wider text-slate-400 text-[10px]">
-                  Achievements &amp; Recognition
-                </p>
-                <p className="text-slate-700 mt-1 whitespace-pre-line">
-                  {orgModal.achievements || "Not provided yet."}
-                </p>
+
+              {/* 3. Multi-Category Assignment */}
+              <div className="bg-slate-50 rounded-2xl border border-slate-100 p-4 space-y-2.5 text-xs">
+                <h4 className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                  3. Corporate Networking Categories (Multi-Select)
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  {CORPORATE_DIRECTORY_CATEGORIES.map((cat) => {
+                    const checked = (orgModal.editCategories || []).includes(cat);
+                    return (
+                      <label
+                        key={cat}
+                        className="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 cursor-pointer text-[11px] font-semibold text-slate-700"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleOrgCategory(cat)}
+                          className="w-3.5 h-3.5 text-[#0A66C2]"
+                        />
+                        <span>{cat}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 4. Privacy & DPDP Consent Choices */}
+              <div className="bg-slate-50 rounded-2xl border border-slate-100 p-4 space-y-2 text-xs">
+                <h4 className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                  4. Privacy &amp; DPDP Consent Choices
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <span className="text-slate-400 block">Privacy Notice</span>
+                    <span className="font-bold text-slate-900">
+                      {orgModal.privacyNoticeAccepted
+                        ? "Acknowledged"
+                        : "Not Recorded"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Public Profile Auth</span>
+                    <span className="font-bold text-slate-900">
+                      {orgModal.publicProfileConsent
+                        ? "Granted"
+                        : "Declined / Not Recorded"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Marketing Opt-In</span>
+                    <span className="font-bold text-slate-900">
+                      {orgModal.marketingConsent
+                        ? "Opted In"
+                        : "Not Opted In / Declined"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 5. Linked Representatives */}
+              <div className="bg-slate-50 rounded-2xl border border-slate-100 p-4 space-y-2 text-xs">
+                <h4 className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                  5. Linked Representatives ({orgModal.representatives?.length || 0})
+                </h4>
+                {orgModal.representatives?.length > 0 ? (
+                  <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                    {orgModal.representatives.map((rep) => (
+                      <div
+                        key={rep.id}
+                        className="flex items-center justify-between text-xs bg-white border border-slate-200 px-3 py-2 rounded-xl"
+                      >
+                        <div>
+                          <span className="font-bold text-slate-800">{rep.name}</span>{" "}
+                          <span className="text-slate-500">
+                            ({rep.email || "No email"})
+                            {rep.designation ? ` · ${rep.designation}` : ""}
+                          </span>
+                        </div>
+                        <span className="text-[10px] font-black uppercase text-slate-500">
+                          {rep.role === "corp_admin" ? "Admin" : "Rep"} &bull; {rep.status}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-slate-500">No linked representatives</p>
+                )}
+              </div>
+
+              {/* 6. Application History & Commercial Terms */}
+              <div className="space-y-3 border-t border-slate-100 pt-4">
+                <div className="flex flex-wrap gap-4 text-xs text-slate-500">
+                  <span>
+                    <strong>Created:</strong> {formatDate(orgModal.createdAt)}
+                  </span>
+                  <span>
+                    <strong>Last Updated:</strong> {formatDate(orgModal.updatedAt)}
+                  </span>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Profile Moderation Feedback Notes (Optional)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={orgModal.editReviewNotes}
+                    onChange={(e) =>
+                      setOrgModal({ ...orgModal, editReviewNotes: e.target.value })
+                    }
+                    placeholder="Share editorial feedback if returning to draft, or approval notes..."
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"
+                  />
+                </div>
+
+                <h4 className="text-xs font-black uppercase tracking-wider text-slate-500 pt-2">
+                  Commercial Tier, Validity &amp; Representative Quota
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Tier
+                    </label>
+                    <select
+                      value={orgModal.editTier}
+                      onChange={(e) =>
+                        setOrgModal({ ...orgModal, editTier: e.target.value })
+                      }
+                      className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white"
+                    >
+                      <option value="associate">Corporate Associate</option>
+                      <option value="plus">Corporate Plus</option>
+                      <option value="premier">Corporate Premier</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Membership Status
+                    </label>
+                    <select
+                      value={orgModal.editMembershipStatus}
+                      onChange={(e) =>
+                        setOrgModal({
+                          ...orgModal,
+                          editMembershipStatus: e.target.value,
+                        })
+                      }
+                      className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white"
+                    >
+                      <option value="active">Active</option>
+                      <option value="pending">Pending</option>
+                      <option value="expired">Expired</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Max Representatives
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      placeholder="Blank = policy pending"
+                      value={orgModal.editMaxReps}
+                      onChange={(e) =>
+                        setOrgModal({ ...orgModal, editMaxReps: e.target.value })
+                      }
+                      className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Valid From
+                    </label>
+                    <input
+                      type="date"
+                      value={orgModal.editValidFrom}
+                      onChange={(e) =>
+                        setOrgModal({ ...orgModal, editValidFrom: e.target.value })
+                      }
+                      className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Valid Until
+                    </label>
+                    <input
+                      type="date"
+                      value={orgModal.editValidUntil}
+                      onChange={(e) =>
+                        setOrgModal({ ...orgModal, editValidUntil: e.target.value })
+                      }
+                      className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
 
-            {/* Moderation Notes + Explicit Publish / Draft Actions */}
-            <div className="space-y-3 border-t border-slate-100 pt-4">
-              <label className="block text-xs font-bold text-slate-700">
-                Profile Moderation Feedback Notes (Optional)
-              </label>
-              <textarea
-                rows={2}
-                value={orgModal.editReviewNotes}
-                onChange={(e) =>
-                  setOrgModal({ ...orgModal, editReviewNotes: e.target.value })
-                }
-                placeholder="Share editorial feedback if returning to draft, or approval notes..."
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"
-              />
+            {/* Sticky Modal Footer */}
+            <div className="px-6 py-4 border-t border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   disabled={orgSaving}
                   onClick={() => handleUpdateOrg("published")}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:opacity-60 cursor-pointer"
                 >
                   <CheckCircle2 size={14} />
                   Approve &amp; Publish Profile
@@ -1451,144 +2230,30 @@ export default function CorporateAdminPanel({ addToast }) {
                   type="button"
                   disabled={orgSaving}
                   onClick={() => handleUpdateOrg("draft")}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold hover:bg-amber-100 disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold hover:bg-amber-100 disabled:opacity-60 cursor-pointer"
                 >
                   <XCircle size={14} />
                   Send Back to Draft
                 </button>
               </div>
-            </div>
 
-            {/* Commercial & Seat Terms */}
-            <div className="space-y-3 border-t border-slate-100 pt-4">
-              <h4 className="text-xs font-black uppercase tracking-wider text-slate-500">
-                Commercial Tier, Validity &amp; Representative Quota
-              </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                    Tier
-                  </label>
-                  <select
-                    value={orgModal.editTier}
-                    onChange={(e) =>
-                      setOrgModal({ ...orgModal, editTier: e.target.value })
-                    }
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white"
-                  >
-                    <option value="associate">Corporate Associate</option>
-                    <option value="plus">Corporate Plus</option>
-                    <option value="premier">Corporate Premier</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                    Membership Status
-                  </label>
-                  <select
-                    value={orgModal.editMembershipStatus}
-                    onChange={(e) =>
-                      setOrgModal({
-                        ...orgModal,
-                        editMembershipStatus: e.target.value,
-                      })
-                    }
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white"
-                  >
-                    <option value="active">Active</option>
-                    <option value="pending">Pending</option>
-                    <option value="expired">Expired</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                    Max Representatives
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    placeholder="Blank = policy pending"
-                    value={orgModal.editMaxReps}
-                    onChange={(e) =>
-                      setOrgModal({ ...orgModal, editMaxReps: e.target.value })
-                    }
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                    Valid From
-                  </label>
-                  <input
-                    type="date"
-                    value={orgModal.editValidFrom}
-                    onChange={(e) =>
-                      setOrgModal({ ...orgModal, editValidFrom: e.target.value })
-                    }
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                    Valid Until
-                  </label>
-                  <input
-                    type="date"
-                    value={orgModal.editValidUntil}
-                    onChange={(e) =>
-                      setOrgModal({ ...orgModal, editValidUntil: e.target.value })
-                    }
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"
-                  />
-                </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setOrgModal(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  disabled={orgSaving}
+                  onClick={() => handleUpdateOrg(null)}
+                  className="px-5 py-2 rounded-xl bg-[#0A66C2] text-white text-xs font-bold hover:bg-[#08529b] disabled:opacity-60 cursor-pointer"
+                >
+                  {orgSaving ? "Saving..." : "Save Membership Terms"}
+                </button>
               </div>
-            </div>
-
-            {/* Representatives List */}
-            {orgModal.representatives?.length > 0 && (
-              <div className="border-t border-slate-100 pt-4">
-                <h4 className="text-xs font-black uppercase tracking-wider text-slate-500 mb-2">
-                  Linked Representatives ({orgModal.representatives.length})
-                </h4>
-                <div className="space-y-1.5 max-h-36 overflow-y-auto">
-                  {orgModal.representatives.map((rep) => (
-                    <div
-                      key={rep.id}
-                      className="flex items-center justify-between text-xs bg-slate-50 px-3 py-2 rounded-xl"
-                    >
-                      <div>
-                        <span className="font-bold text-slate-800">{rep.name}</span>{" "}
-                        <span className="text-slate-500">({rep.email})</span>
-                      </div>
-                      <span className="text-[10px] font-black uppercase text-slate-500">
-                        {rep.role === "corp_admin" ? "Admin" : "Rep"} &bull; {rep.status}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setOrgModal(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                disabled={orgSaving}
-                onClick={() => handleUpdateOrg(null)}
-                className="px-5 py-2 rounded-xl bg-[#0A66C2] text-white text-xs font-bold hover:bg-[#08529b] disabled:opacity-60"
-              >
-                {orgSaving ? "Saving..." : "Save Membership Terms"}
-              </button>
             </div>
           </div>
         </div>

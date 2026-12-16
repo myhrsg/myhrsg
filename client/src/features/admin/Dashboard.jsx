@@ -44,7 +44,9 @@ import {
     MessageCircle,
     GripVertical,
     ExternalLink,
-    GraduationCap
+    GraduationCap,
+    ShieldCheck,
+    Eye
 } from "lucide-react";
 import ImageKit from "imagekit-javascript";
 import {
@@ -63,6 +65,8 @@ import {
 import { api } from "../../services/api.js";
 import { ToastContainer } from "../../components/Toast.jsx";
 import { ConfigContext } from "../../App.jsx";
+import DpdpConsentPanel from "./DpdpConsentPanel.jsx";
+import { CORPORATE_DIRECTORY_CATEGORIES, RELATIONSHIP_TYPES } from "../../config/corporateMembershipConfig.js";
 import { ImageKitUpload } from "../../components/ImageKitUpload.jsx";
 import { ConfirmationModal } from "../../components/ConfirmationModal.jsx";
 import RichTextEditor from "../../components/RichTextEditor.jsx";
@@ -76,6 +80,7 @@ const MemberCard = ({
     member,
     isExpanded,
     onToggle,
+    onInspect,
     onApprove,
     onReject,
     onUndo,
@@ -182,6 +187,16 @@ const MemberCard = ({
                             <Linkedin size={14} /> Profile Not Provided
                         </div>
                     )}
+
+                    <div className="w-full flex items-center gap-2 pt-2">
+                        <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); onInspect?.(member); }}
+                            className="flex-1 inline-flex items-center justify-center gap-2 bg-slate-900 text-white py-3.5 px-4 rounded-[1.2rem] text-[10px] font-black uppercase tracking-widest hover:bg-black transition-all cursor-pointer"
+                        >
+                            <Eye size={13} /> Inspect Full Application
+                        </button>
+                    </div>
 
                     {showActions && (
                         <div className="flex flex-col gap-3 pt-4 border-t border-slate-50">
@@ -313,10 +328,16 @@ export const AdminDashboard = () => {
         name: "",
         logo: null,
         websiteUrl: "",
-        category: "Partner",
+        category: "Academia & Education",
+        categories: ["Academia & Education"],
+        subcategories: "",
+        relationshipType: "Partner",
+        publicationStatus: "Published",
         description: "",
+        adminNotes: "",
         order: 0
     });
+    const [reviewMember, setReviewMember] = useState(null);
 
     const [showQuizForm, setShowQuizForm] = useState(false);
     const [quizFormData, setQuizFormData] = useState({
@@ -367,6 +388,7 @@ export const AdminDashboard = () => {
         { icon: Users, label: "Members" },
         { icon: Building2, label: "Corporate Membership" },
         { icon: GraduationCap, label: "Trainers Network" },
+        { icon: ShieldCheck, label: "DPDP Consents" },
         ...(user?.isMainAdmin ? [{ icon: UserPlus, label: "Secondary Admins" }] : []),
         { icon: Users, label: "Mentors" },
         { icon: Gem, label: "Sponsors" },
@@ -495,7 +517,7 @@ export const AdminDashboard = () => {
                 api.getCommittee(),
                 api.getQuizQuestions(),
                 api.getAdminStats(),
-                api.getDisplaySponsors(),
+                api.getDisplaySponsors({ includeDrafts: true }),
                 api.getGalleryItems(),
                 api.getTestimonials(),
                 api.getWhatsAppCommunities(),
@@ -575,7 +597,19 @@ export const AdminDashboard = () => {
         setShowForm(false);
         setMentorFormData({ name: "", city: "", linkedinUrl: "", photo: null });
         setCommitteeFormData({ name: "", role: "", city: "", linkedinUrl: "", image: null });
-        setSponsorFormData({ name: "", logo: null, websiteUrl: "", category: "Partner", description: "", order: 0 });
+        setSponsorFormData({
+            name: "",
+            logo: null,
+            websiteUrl: "",
+            category: "Academia & Education",
+            categories: ["Academia & Education"],
+            subcategories: "",
+            relationshipType: "Partner",
+            publicationStatus: "Published",
+            description: "",
+            adminNotes: "",
+            order: 0
+        });
         setGalleryFormData({ caption: "", images: [] });
         setWhatsappFormData({ city: "", whatsappLink: "", qrImage: null });
         setQuizFormData({ question: "", options: ["", "", "", ""], answerIndex: 0 });
@@ -848,11 +882,19 @@ export const AdminDashboard = () => {
         e.preventDefault();
         setLoading(true);
 
+        const cats = Array.isArray(sponsorFormData.categories) && sponsorFormData.categories.length > 0
+            ? sponsorFormData.categories
+            : [sponsorFormData.category || "Academia & Education"];
         const data = new FormData();
         data.append("name", sponsorFormData.name);
-        data.append("websiteUrl", sponsorFormData.websiteUrl);
-        data.append("category", sponsorFormData.category || "Partner");
+        data.append("websiteUrl", sponsorFormData.websiteUrl || "");
+        data.append("category", cats[0]);
+        data.append("categories", JSON.stringify(cats));
+        data.append("subcategories", sponsorFormData.subcategories || "");
+        data.append("relationshipType", sponsorFormData.relationshipType || "Partner");
+        data.append("publicationStatus", sponsorFormData.publicationStatus || "Published");
         data.append("description", sponsorFormData.description || "");
+        data.append("adminNotes", sponsorFormData.adminNotes || "");
         data.append("order", sponsorFormData.order);
         if (sponsorFormData.logo && typeof sponsorFormData.logo !== 'string') {
             data.append("logo", sponsorFormData.logo);
@@ -1238,6 +1280,7 @@ export const AdminDashboard = () => {
                                                             member={member}
                                                             isExpanded={expandedMemberId === member._id}
                                                             onToggle={() => setExpandedMemberId(expandedMemberId === member._id ? null : member._id)}
+                                                            onInspect={(m) => setReviewMember(m)}
                                                             onApprove={(id) => handleStatusUpdate(id, 'accepted')}
                                                             onReject={(id) => handleStatusUpdate(id, 'rejected')}
                                                             onUndo={handleUndoApproval}
@@ -1464,6 +1507,7 @@ export const AdminDashboard = () => {
                                                         member={member}
                                                         isExpanded={expandedMemberId === member._id}
                                                         onToggle={() => setExpandedMemberId(expandedMemberId === member._id ? null : member._id)}
+                                                        onInspect={(m) => setReviewMember(m)}
                                                         onApprove={(id) => handleStatusUpdate(id, 'accepted')}
                                                         onReject={(id) => handleStatusUpdate(id, 'rejected')}
                                                         onUndo={handleUndoApproval}
@@ -1911,24 +1955,68 @@ export const AdminDashboard = () => {
                                             </div>
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                                 <div className="space-y-2">
-                                                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2">Website URL</label>
+                                                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2">Website URL (Internal Reference)</label>
                                                     <input className="w-full bg-slate-50 border border-slate-100 rounded-2xl py-4 px-6 text-xs font-bold focus:border-primary outline-none" value={sponsorFormData.websiteUrl} onChange={e => setSponsorFormData({ ...sponsorFormData, websiteUrl: e.target.value })} placeholder="https://..." />
                                                 </div>
                                                 <div className="space-y-2">
-                                                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2">Corporate Directory Category</label>
-                                                    <select
-                                                        className="w-full bg-slate-50 border border-slate-100 rounded-2xl py-4 px-6 text-xs font-bold focus:border-primary outline-none"
-                                                        value={sponsorFormData.category || "Partner"}
-                                                        onChange={e => setSponsorFormData({ ...sponsorFormData, category: e.target.value })}
-                                                    >
-                                                        <option value="Partner">Partner / General Sponsor</option>
-                                                        <option value="Academia">Academia (MoU Colleges)</option>
-                                                        <option value="Gifting Companies">Gifting Companies</option>
-                                                        <option value="Insurance Companies">Insurance Companies</option>
-                                                        <option value="Background Verification Companies">Background Verification Companies</option>
-                                                        <option value="MICE (Resorts)">MICE (Resorts)</option>
-                                                        <option value="Corporate Banks">Corporate Banks</option>
-                                                    </select>
+                                                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2">Relationship Type &amp; Publication</label>
+                                                    <div className="grid grid-cols-2 gap-2">
+                                                        <select
+                                                            className="w-full bg-slate-50 border border-slate-100 rounded-2xl py-4 px-4 text-xs font-bold focus:border-primary outline-none"
+                                                            value={sponsorFormData.relationshipType || "Partner"}
+                                                            onChange={e => setSponsorFormData({ ...sponsorFormData, relationshipType: e.target.value })}
+                                                        >
+                                                            {RELATIONSHIP_TYPES.map((rt) => (
+                                                                <option key={rt} value={rt}>{rt}</option>
+                                                            ))}
+                                                        </select>
+                                                        <select
+                                                            className="w-full bg-slate-50 border border-slate-100 rounded-2xl py-4 px-4 text-xs font-bold focus:border-primary outline-none"
+                                                            value={sponsorFormData.publicationStatus || "Published"}
+                                                            onChange={e => setSponsorFormData({ ...sponsorFormData, publicationStatus: e.target.value })}
+                                                        >
+                                                            <option value="Published">Published</option>
+                                                            <option value="Draft">Draft (Hidden)</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div className="space-y-2">
+                                                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2 block">Corporate Directory Categories (13-Category Multi-Select)</label>
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                                                    {CORPORATE_DIRECTORY_CATEGORIES.map((cat) => {
+                                                        const active = (sponsorFormData.categories || []).includes(cat);
+                                                        return (
+                                                            <label key={cat} className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer p-1.5 rounded-lg hover:bg-white">
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={active}
+                                                                    onChange={() => {
+                                                                        const current = sponsorFormData.categories || [];
+                                                                        const next = current.includes(cat)
+                                                                            ? current.filter((c) => c !== cat)
+                                                                            : [...current, cat];
+                                                                        setSponsorFormData({
+                                                                            ...sponsorFormData,
+                                                                            categories: next,
+                                                                            category: next[0] || sponsorFormData.category,
+                                                                        });
+                                                                    }}
+                                                                />
+                                                                <span>{cat}</span>
+                                                            </label>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                                <div className="space-y-2">
+                                                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2">Subcategories / Tags (Comma-separated)</label>
+                                                    <input className="w-full bg-slate-50 border border-slate-100 rounded-2xl py-4 px-6 text-xs font-bold focus:border-primary outline-none" value={sponsorFormData.subcategories || ""} onChange={e => setSponsorFormData({ ...sponsorFormData, subcategories: e.target.value })} placeholder="e.g. Campus Placements, HRMS, Leadership" />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest pl-2">Internal Admin Notes (Not visible to members)</label>
+                                                    <input className="w-full bg-amber-50/40 border border-amber-200 rounded-2xl py-4 px-6 text-xs font-bold focus:border-primary outline-none" value={sponsorFormData.adminNotes || ""} onChange={e => setSponsorFormData({ ...sponsorFormData, adminNotes: e.target.value })} placeholder="Internal partnership contact, renewal notes..." />
                                                 </div>
                                             </div>
                                             <div className="space-y-2">
@@ -1979,18 +2067,36 @@ export const AdminDashboard = () => {
                                             </div>
                                             <div className="text-center space-y-2">
                                                 <p className="font-black text-slate-900 text-sm">{sponsor.name}</p>
-                                                <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-[#0A66C2]">
-                                                    {sponsor.category || "Partner"}
-                                                </span>
+                                                <div className="flex flex-wrap justify-center gap-1">
+                                                    <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${sponsor.publicationStatus === "Draft" ? "bg-amber-100 text-amber-800" : "bg-emerald-50 text-emerald-700"}`}>
+                                                        {sponsor.publicationStatus || "Published"}
+                                                    </span>
+                                                    <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-100 text-slate-700">
+                                                        {sponsor.relationshipType || "Partner"}
+                                                    </span>
+                                                </div>
+                                                <div className="flex flex-wrap justify-center gap-1">
+                                                    {(sponsor.categories?.length ? sponsor.categories : [sponsor.category || "Partner"]).slice(0, 2).map((c) => (
+                                                        <span key={c} className="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold bg-blue-50 text-[#0A66C2]">
+                                                            {c}
+                                                        </span>
+                                                    ))}
+                                                </div>
                                                 <div className="flex justify-center gap-2">
                                                     <button
                                                         onClick={() => {
+                                                            const existingCats = sponsor.categories?.length ? sponsor.categories : (sponsor.category ? [sponsor.category] : []);
                                                             setSponsorFormData({
                                                                 name: sponsor.name,
                                                                 logo: sponsor.logo,
                                                                 websiteUrl: sponsor.websiteUrl || "",
-                                                                category: sponsor.category || "Partner",
+                                                                category: existingCats[0] || "Academia & Education",
+                                                                categories: existingCats,
+                                                                subcategories: Array.isArray(sponsor.subcategories) ? sponsor.subcategories.join(", ") : "",
+                                                                relationshipType: sponsor.relationshipType || "Partner",
+                                                                publicationStatus: sponsor.publicationStatus || "Published",
                                                                 description: sponsor.description || "",
+                                                                adminNotes: sponsor.adminNotes || "",
                                                                 order: sponsor.order || 0
                                                             });
                                                             setEditingId(sponsor._id);
@@ -2989,6 +3095,7 @@ export const AdminDashboard = () => {
                                                             member={member}
                                                             isExpanded={expandedMemberId === member._id}
                                                             onToggle={() => setExpandedMemberId(expandedMemberId === member._id ? null : member._id)}
+                                                            onInspect={(m) => setReviewMember(m)}
                                                             onApprove={(id) => handleStatusUpdate(id, 'accepted')}
                                                             onReject={(id) => handleStatusUpdate(id, 'rejected')}
                                                             onUndo={handleUndoApproval}
@@ -3018,9 +3125,249 @@ export const AdminDashboard = () => {
                             <TrainerAdminPanel addToast={addToast} currentUser={user} />
                         )}
 
+                        {activeTab === "DPDP Consents" && (
+                            <DpdpConsentPanel addToast={addToast} />
+                        )}
+
                     </div>
                 </main>
             </div>
+
+            {/* Individual Member Full Application Review Modal */}
+            {reviewMember && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+                    role="dialog"
+                    aria-modal="true"
+                >
+                    <div className="bg-white rounded-[2rem] border border-slate-200 max-w-2xl w-full shadow-2xl overflow-hidden flex flex-col">
+                        <div className="px-6 py-4 border-b border-slate-100 flex items-start justify-between gap-4">
+                            <div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <h3 className="font-serif text-xl font-bold text-slate-900">
+                                        {reviewMember.name || "Not provided"}
+                                    </h3>
+                                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${reviewMember.status === "accepted" ? "bg-emerald-50 text-emerald-700" : reviewMember.status === "rejected" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-800"}`}>
+                                        {reviewMember.status}
+                                    </span>
+                                </div>
+                                <p className="text-xs text-slate-500 mt-0.5">
+                                    {reviewMember.role === "admin" ? "Administrator Account" : "Individual Member"}
+                                    {reviewMember.applicationReference ? ` · Ref: ${reviewMember.applicationReference}` : ""}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setReviewMember(null)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto overscroll-contain text-xs">
+                            <div className="bg-slate-50 rounded-2xl border border-slate-100 p-4 space-y-2.5">
+                                <h4 className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                                    1. Personal &amp; Contact Details
+                                </h4>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <span className="text-slate-400 block">Full Name</span>
+                                        <span className="font-bold text-slate-900">{reviewMember.name || "Not provided"}</span>
+                                    </div>
+                                    <div>
+                                        <span className="text-slate-400 block">Email Address</span>
+                                        <span className="font-bold text-slate-900 break-all">{reviewMember.email || "Not provided"}</span>
+                                    </div>
+                                    <div>
+                                        <span className="text-slate-400 block">Date of Birth</span>
+                                        <span className="font-bold text-slate-900">
+                                            {reviewMember.dob ? new Date(reviewMember.dob).toLocaleDateString("en-IN") : "Not provided"}
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <span className="text-slate-400 block">City &amp; Pincode</span>
+                                        <span className="font-bold text-slate-900">
+                                            {reviewMember.city || "Not provided"}{reviewMember.pincode ? ` - ${reviewMember.pincode}` : ""}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="bg-slate-50 rounded-2xl border border-slate-100 p-4 space-y-2.5">
+                                <h4 className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                                    2. Professional &amp; Organisation Details
+                                </h4>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <span className="text-slate-400 block">Company / Organisation</span>
+                                        <span className="font-bold text-slate-900">{reviewMember.company || "Not provided"}</span>
+                                    </div>
+                                    <div>
+                                        <span className="text-slate-400 block">Position / Title</span>
+                                        <span className="font-bold text-slate-900">{reviewMember.position || "Not provided"}</span>
+                                    </div>
+                                    <div>
+                                        <span className="text-slate-400 block">Profile Complete Flag</span>
+                                        <span className="font-bold text-slate-900">{reviewMember.profileComplete ? "Complete" : "Incomplete"}</span>
+                                    </div>
+                                    <div>
+                                        <span className="text-slate-400 block">Email Verified</span>
+                                        <span className="font-bold text-slate-900">{reviewMember.isEmailVerified ? "Verified" : "Not Recorded"}</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="bg-slate-50 rounded-2xl border border-slate-100 p-4 space-y-2">
+                                <h4 className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                                    3. Supporting Links &amp; Assets
+                                </h4>
+                                <div className="flex flex-wrap gap-3">
+                                    {reviewMember.linkedin ? (
+                                        <a
+                                            href={reviewMember.linkedin.startsWith("http") ? reviewMember.linkedin : `https://${reviewMember.linkedin}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 font-bold text-[#0A66C2]"
+                                        >
+                                            <Linkedin size={13} /> Open LinkedIn Profile <ExternalLink size={12} />
+                                        </a>
+                                    ) : (
+                                        <span className="text-slate-500">LinkedIn: Not provided</span>
+                                    )}
+                                    {reviewMember.profileImage ? (
+                                        <a
+                                            href={reviewMember.profileImage}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 font-bold text-slate-700"
+                                        >
+                                            View Profile Photo <ExternalLink size={12} />
+                                        </a>
+                                    ) : (
+                                        <span className="text-slate-500">Profile Photo: Not provided</span>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="bg-slate-50 rounded-2xl border border-slate-100 p-4 space-y-2">
+                                <h4 className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                                    4. Privacy &amp; DPDP Consent Choices
+                                </h4>
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    <div>
+                                        <span className="text-slate-400 block">Privacy Notice</span>
+                                        <span className="font-bold text-slate-900">
+                                            {reviewMember.privacyNoticeAccepted ? "Acknowledged" : "Not Recorded"}
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <span className="text-slate-400 block">Public Profile Choice</span>
+                                        <span className="font-bold text-slate-900">
+                                            {reviewMember.publicProfileConsent === true
+                                                ? "Yes — Granted"
+                                                : reviewMember.consentUpdatedAt
+                                                ? "No — Keep Private"
+                                                : "Not Recorded"}
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <span className="text-slate-400 block">Marketing Updates</span>
+                                        <span className="font-bold text-slate-900">
+                                            {reviewMember.marketingConsent ? "Opted In" : "Declined / Not Opted In"}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="bg-slate-50 rounded-2xl border border-slate-100 p-4 space-y-2">
+                                <h4 className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                                    5. Application &amp; Activity History
+                                </h4>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <span className="text-slate-400 block">Registered On</span>
+                                        <span className="font-semibold text-slate-800">
+                                            {reviewMember.createdAt ? new Date(reviewMember.createdAt).toLocaleString("en-IN") : "Not provided"}
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <span className="text-slate-400 block">Rejection / Moderation Note</span>
+                                        <span className="font-semibold text-slate-800">
+                                            {reviewMember.rejectionReason || (reviewMember.status === "pending" ? "Not yet reviewed" : "Not applicable")}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="px-6 py-4 border-t border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setReviewMember(null)}
+                                className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 cursor-pointer"
+                            >
+                                Close
+                            </button>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                                {reviewMember.status === "pending" && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                const id = reviewMember._id;
+                                                setReviewMember(null);
+                                                handleStatusUpdate(id, "accepted");
+                                            }}
+                                            className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer"
+                                        >
+                                            Approve Access
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                const id = reviewMember._id;
+                                                setReviewMember(null);
+                                                handleStatusUpdate(id, "rejected");
+                                            }}
+                                            className="px-4 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold hover:bg-rose-100 cursor-pointer"
+                                        >
+                                            Reject
+                                        </button>
+                                    </>
+                                )}
+                                {reviewMember.status === "accepted" && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const id = reviewMember._id;
+                                            setReviewMember(null);
+                                            handleUndoApproval(id);
+                                        }}
+                                        className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer"
+                                    >
+                                        Undo Approval
+                                    </button>
+                                )}
+                                {reviewMember.status === "rejected" && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const id = reviewMember._id;
+                                            setReviewMember(null);
+                                            handleUndoApproval(id);
+                                        }}
+                                        className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer"
+                                    >
+                                        Undo Rejection
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             <ToastContainer toasts={toasts} removeToast={removeToast} />
             <ConfirmationModal {...modalConfig} onClose={() => setModalConfig({ ...modalConfig, isOpen: false })} />

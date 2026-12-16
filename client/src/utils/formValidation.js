@@ -142,6 +142,30 @@ export function validateCompleteProfile(
   return errors;
 }
 
+export function validateIndividualApplication(values) {
+  const errors = validateCompleteProfile(values, {
+    isMemberRole: true,
+    requireName: true,
+  });
+
+  if (!EMAIL_REGEX.test(String(values.email || "").trim())) {
+    errors.email = "Please enter a valid email address.";
+  }
+  if (!values.privacyNoticeAccepted) {
+    errors.privacyNoticeAccepted =
+      "Please read and agree to the Individual Membership Privacy Notice.";
+  }
+  if (
+    values.publicProfileConsent !== true &&
+    values.publicProfileConsent !== false
+  ) {
+    errors.publicProfileConsent =
+      "Please choose Yes or No for Public Member Profile permission.";
+  }
+
+  return errors;
+}
+
 export function getValidationBannerText(errors) {
   const count = Object.keys(errors || {}).length;
   if (count === 0) return "";

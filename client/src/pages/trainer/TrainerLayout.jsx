@@ -407,12 +407,6 @@ export default function TrainerLayout() {
                     Corporate Dashboard
                   </Link>
                 )}
-                <Link
-                  to="/trainer/settings"
-                  className="block px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-primary"
-                >
-                  Account &amp; Privacy Settings
-                </Link>
                 <button
                   type="button"
                   onClick={handleLogout}

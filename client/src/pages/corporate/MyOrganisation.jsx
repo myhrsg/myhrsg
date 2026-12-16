@@ -22,6 +22,7 @@ import {
   Pencil,
 } from "lucide-react";
 import { api } from "../../services/api.js";
+import DeleteAccountSection from "../../components/DeleteAccountSection.jsx";
 
 const imagekit = new ImageKit({
   publicKey: "public_B+2/j8qQP/Gd5dggjt/QYzhXTTs=",
@@ -734,6 +735,13 @@ const MyOrganisation = () => {
           </div>
         )}
       </section>
+
+      {/* Account Deletion (Personal Representative Account Only — Keeps Organisation Intact) */}
+      <DeleteAccountSection
+        accountLabel="myHRSG corporate representative account"
+        isCorporateRep
+        organisationName={organisation?.name}
+      />
 
       {/* Public Card Preview Modal */}
       {showPreviewModal && (

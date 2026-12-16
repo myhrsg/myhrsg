@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { api } from "../services/api.js";
 import SEOHead from "../components/SEOHead.jsx";
+import DeleteAccountSection from "../components/DeleteAccountSection.jsx";
 import {
   validateCompleteProfile,
   getValidationBannerText,
@@ -455,6 +456,8 @@ export const Profile = () => {
                     </div>
                   </div>
                 </div>
+
+                <DeleteAccountSection accountLabel="Individual Member account" />
               </motion.div>
             )}
 
@@ -518,6 +521,8 @@ export const Profile = () => {
                     )}
                   </div>
                 </div>
+
+                <DeleteAccountSection accountLabel="Individual Member account" />
               </motion.div>
             )}
 
@@ -866,6 +871,8 @@ export const Profile = () => {
                     </form>
                   </div>
                 </div>
+
+                <DeleteAccountSection accountLabel="Individual Member account" />
               </motion.div>
             )}
           </div>

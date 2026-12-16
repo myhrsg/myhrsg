@@ -7,8 +7,10 @@ import { CorporateRequest } from "../models/CorporateRequest.js";
 import { TrainerProfile } from "../models/TrainerProfile.js";
 import { TrainingRequirement } from "../models/TrainingRequirement.js";
 import { DisplaySponsor } from "../models/DisplaySponsor.js";
+import { ConnectionRequest, CONNECTION_STATUSES } from "../models/ConnectionRequest.js";
 import { User } from "../models/User.js";
 import { transporter, EMAIL_FROM } from "../config/email.js";
+import { recordConsentBundle } from "./consentController.js";
 
 const STARTER_OPPORTUNITIES = [
   {
@@ -189,6 +191,7 @@ export const serializeOrganisation = (org) =>
         description: org.description || "",
         hrInitiatives: org.hrInitiatives || "",
         achievements: org.achievements || "",
+        categories: Array.isArray(org.categories) ? org.categories : [],
         profileStatus: org.profileStatus || "draft",
         profileReviewNotes: org.profileReviewNotes || "",
         tier: org.tier || "associate",
@@ -343,6 +346,21 @@ export const submitCorporateInquiry = async (req, res) => {
       publicProfileConsent: true,
       marketingConsent: Boolean(marketingConsent),
       consentUpdatedAt: new Date(),
+    });
+
+    await recordConsentBundle({
+      accountId: inquiry._id,
+      accountType: "corporate_rep",
+      email: inquiry.workEmail,
+      name: inquiry.contactName,
+      captureSource: "corporate_inquiry_form",
+      privacyNoticeAccepted: true,
+      publicProfileConsent: true,
+      marketingConsent: Boolean(marketingConsent),
+      metadata: {
+        companyName: inquiry.companyName,
+        preferredTier: normalizedTier,
+      },
     });
 
     const tierLabel = TIER_LABELS[normalizedTier] || normalizedTier;
@@ -501,6 +519,9 @@ export const updateCorporateOrganisation = async (req, res) => {
       description,
       hrInitiatives,
       achievements,
+      categories,
+      publicProfileConsent,
+      marketingConsent,
       action,
     } = req.body;
 
@@ -518,6 +539,19 @@ export const updateCorporateOrganisation = async (req, res) => {
       updatedFields.hrInitiatives = String(hrInitiatives).trim();
     if (achievements !== undefined)
       updatedFields.achievements = String(achievements).trim();
+    if (Array.isArray(categories)) {
+      updatedFields.categories = Array.from(
+        new Set(categories.map((c) => String(c || "").trim()).filter(Boolean))
+      );
+    }
+    if (typeof publicProfileConsent === "boolean") {
+      updatedFields.publicProfileConsent = publicProfileConsent;
+      updatedFields.consentUpdatedAt = new Date();
+    }
+    if (typeof marketingConsent === "boolean") {
+      updatedFields.marketingConsent = marketingConsent;
+      updatedFields.consentUpdatedAt = new Date();
+    }
 
     // Enforce admin-moderated publishing: edits save only as "draft" or "pending_review"
     const nextStatus =
@@ -529,6 +563,29 @@ export const updateCorporateOrganisation = async (req, res) => {
       { $set: updatedFields },
       { new: true, runValidators: true }
     );
+
+    if (
+      typeof publicProfileConsent === "boolean" ||
+      typeof marketingConsent === "boolean"
+    ) {
+      await recordConsentBundle({
+        accountId: org._id,
+        accountType: "corporate_org",
+        actorUserId: req.user._id,
+        email: req.user.email,
+        name: updatedOrg.name,
+        captureSource: "corporate_organisation_settings",
+        privacyNoticeAccepted: updatedOrg.privacyNoticeAccepted !== false,
+        publicProfileConsent:
+          typeof publicProfileConsent === "boolean"
+            ? publicProfileConsent
+            : updatedOrg.publicProfileConsent,
+        marketingConsent:
+          typeof marketingConsent === "boolean"
+            ? marketingConsent
+            : updatedOrg.marketingConsent,
+      });
+    }
 
     await logCorporateActivity({
       organisationId: org._id,
@@ -1462,37 +1519,65 @@ export const submitCorporateHireTrainerRequest = async (req, res) => {
 };
 
 // GET /api/corporate/directory (Protected: isAuth + isCorporateMember)
-// Returns MoU colleges, partners & sponsors tagged with category filters
+// Returns Published MoU colleges, partners & sponsors with 13-category multi-assignment filtering (no external website links)
 export const getCorporateDirectory = async (req, res) => {
   try {
     const { category, search } = req.query;
-    const filter = {};
+    const filter = {
+      publicationStatus: { $ne: "Draft" },
+    };
+
     if (category && category !== "All" && category !== "all") {
-      filter.category = category;
+      filter.$or = [{ categories: category }, { category }];
     }
 
     let entries = await DisplaySponsor.find(filter)
       .sort({ order: 1, createdAt: -1 })
       .lean();
 
+    // Deduplicate by record ID when matched across multi-category criteria
+    const seen = new Set();
+    entries = entries.filter((item) => {
+      const id = item._id.toString();
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+
     if (search && String(search).trim()) {
       const q = String(search).trim().toLowerCase();
       entries = entries.filter((item) =>
-        [item.name, item.category, item.description, item.websiteUrl]
+        [
+          item.name,
+          item.category,
+          item.relationshipType,
+          item.description,
+          ...(item.categories || []),
+          ...(item.subcategories || []),
+        ]
           .filter(Boolean)
           .some((val) => val.toLowerCase().includes(q))
       );
     }
 
     res.json({
-      items: entries.map((item) => ({
-        id: item._id.toString(),
-        name: item.name,
-        logo: item.logo,
-        websiteUrl: item.websiteUrl || "",
-        category: item.category || "Partner",
-        description: item.description || "",
-      })),
+      items: entries.map((item) => {
+        const categories =
+          Array.isArray(item.categories) && item.categories.length > 0
+            ? item.categories
+            : item.category
+            ? [item.category]
+            : [];
+        return {
+          id: item._id.toString(),
+          name: item.name,
+          logo: item.logo,
+          categories,
+          subcategories: Array.isArray(item.subcategories) ? item.subcategories : [],
+          relationshipType: item.relationshipType || "Partner",
+          description: item.description || "",
+        };
+      }),
     });
   } catch (error) {
     console.error("getCorporateDirectory error:", error);
@@ -1501,11 +1586,11 @@ export const getCorporateDirectory = async (req, res) => {
 };
 
 // GET /api/corporate/networking (Protected: isAuth + isCorporateMember)
-// Returns published peer Corporate Member organisation profiles
+// Returns published peer Corporate Member organisation profiles (no external website links)
 export const getCorporateNetworking = async (req, res) => {
   try {
     const myOrgId = req.activeMembership.organisationId._id;
-    const { search, tier } = req.query;
+    const { search, tier, category } = req.query;
 
     const filter = {
       profileStatus: "published",
@@ -1517,16 +1602,25 @@ export const getCorporateNetworking = async (req, res) => {
     if (tier && tier !== "all") {
       filter.tier = tier;
     }
+    if (category && category !== "All" && category !== "all") {
+      filter.categories = category;
+    }
 
     let orgs = await Organisation.find(filter)
-      .select("name website logoUrl description hrInitiatives achievements tier")
+      .select("name logoUrl description hrInitiatives achievements categories tier")
       .sort({ name: 1 })
       .lean();
 
     if (search && String(search).trim()) {
       const q = String(search).trim().toLowerCase();
       orgs = orgs.filter((org) =>
-        [org.name, org.description, org.hrInitiatives, org.achievements]
+        [
+          org.name,
+          org.description,
+          org.hrInitiatives,
+          org.achievements,
+          ...(org.categories || []),
+        ]
           .filter(Boolean)
           .some((val) => val.toLowerCase().includes(q))
       );
@@ -1536,16 +1630,177 @@ export const getCorporateNetworking = async (req, res) => {
       peers: orgs.map((org) => ({
         id: org._id.toString(),
         name: org.name,
-        website: org.website || "",
         logoUrl: org.logoUrl || "",
         description: org.description || "",
         hrInitiatives: org.hrInitiatives || "",
         achievements: org.achievements || "",
+        categories: Array.isArray(org.categories) ? org.categories : [],
         tier: org.tier || "associate",
       })),
     });
   } catch (error) {
     console.error("getCorporateNetworking error:", error);
     res.status(500).json({ error: "Failed to load corporate peer network." });
+  }
+};
+
+// GET /api/corporate/connections (Protected: isAuth + isCorporateMember)
+export const getMyCorporateConnections = async (req, res) => {
+  try {
+    const orgId = req.activeMembership.organisationId._id;
+    const requests = await ConnectionRequest.find({
+      requesterOrganisationId: orgId,
+    })
+      .sort({ createdAt: -1 })
+      .populate("requesterUserId", "name email")
+      .lean();
+
+    res.json({
+      connections: requests.map((r) => ({
+        id: r._id.toString(),
+        targetType: r.targetType,
+        targetId: r.targetId.toString(),
+        targetName: r.targetName,
+        purposeMessage: r.purposeMessage,
+        status: r.status,
+        memberStatusNote: r.memberStatusNote || "",
+        requestedByName: r.requesterUserId?.name || "Representative",
+        createdAt: r.createdAt,
+        updatedAt: r.updatedAt,
+      })),
+    });
+  } catch (error) {
+    console.error("getMyCorporateConnections error:", error);
+    res.status(500).json({ error: "Failed to load connection requests." });
+  }
+};
+
+// POST /api/corporate/connections (Protected: isAuth + isCorporateMember)
+export const createCorporateConnectionRequest = async (req, res) => {
+  try {
+    const org = req.activeMembership.organisationId;
+    const { targetType, targetId, purposeMessage } = req.body || {};
+
+    if (!["directory_partner", "corporate_member"].includes(targetType)) {
+      return res.status(400).json({ error: "Invalid connection target type." });
+    }
+    if (!targetId) {
+      return res.status(400).json({ error: "Target organisation is required." });
+    }
+    const cleanMessage = String(purposeMessage || "").trim();
+    if (cleanMessage.length < 10) {
+      return res.status(400).json({
+        error: "Please share a brief purpose message (at least 10 characters) for the myHRSG team.",
+        errors: {
+          purposeMessage: "Please describe the purpose of your introduction request (minimum 10 characters).",
+        },
+      });
+    }
+
+    let resolvedTargetName = "";
+    if (targetType === "directory_partner") {
+      const partner = await DisplaySponsor.findOne({
+        _id: targetId,
+        publicationStatus: { $ne: "Draft" },
+      }).lean();
+      if (!partner) {
+        return res.status(404).json({ error: "Published partner record not found." });
+      }
+      resolvedTargetName = partner.name;
+    } else {
+      if (String(targetId) === org._id.toString()) {
+        return res.status(400).json({ error: "Cannot request a connection to your own organisation." });
+      }
+      const peer = await Organisation.findOne({
+        _id: targetId,
+        profileStatus: "published",
+        membershipStatus: "active",
+        publicProfileConsent: { $ne: false },
+      }).lean();
+      if (!peer) {
+        return res.status(404).json({ error: "Published corporate peer not found." });
+      }
+      resolvedTargetName = peer.name;
+    }
+
+    // Prevent duplicate active request for the same requester org and target
+    const existingActive = await ConnectionRequest.findOne({
+      requesterOrganisationId: org._id,
+      targetType,
+      targetId,
+      status: { $nin: ["Completed", "Declined", "Cancelled"] },
+    });
+
+    if (existingActive) {
+      return res.status(409).json({
+        error: `You already have an active connection request (${existingActive.status}) for ${resolvedTargetName}.`,
+      });
+    }
+
+    const conn = await ConnectionRequest.create({
+      requesterUserId: req.user._id,
+      requesterOrganisationId: org._id,
+      targetType,
+      targetId,
+      targetName: resolvedTargetName,
+      purposeMessage: cleanMessage,
+      status: "New",
+      auditLog: [
+        {
+          action: "created",
+          status: "New",
+          actorUserId: req.user._id,
+          actorName: req.user.name,
+          note: "Submitted by corporate representative via portal.",
+          timestamp: new Date(),
+        },
+      ],
+    });
+
+    await logCorporateActivity({
+      organisationId: org._id,
+      actorUserId: req.user._id,
+      actorName: req.user.name,
+      type: "connection_requested",
+      title: `Connection request submitted: ${resolvedTargetName}`,
+      description: cleanMessage,
+      pillar: "networking",
+      status: "pending",
+    });
+
+    transporter
+      .sendMail({
+        from: EMAIL_FROM,
+        to: "myhrsg0@gmail.com, hello@myhrsg.org",
+        replyTo: req.user.email,
+        subject: `[Connection Request] ${org.name} -> ${resolvedTargetName}`,
+        text: [
+          `New Admin-Facilitated Connection Request`,
+          `Requester Organisation: ${org.name}`,
+          `Requester User: ${req.user.name} (${req.user.email})`,
+          `Target Type: ${targetType === "directory_partner" ? "Corporate Directory Partner" : "Corporate Member Peer"}`,
+          `Target Name: ${resolvedTargetName}`,
+          `Purpose: ${cleanMessage}`,
+          `Status: New (Routed for Admin Introduction)`,
+        ].join("\n"),
+      })
+      .catch((err) => console.error("Connection request notification error:", err));
+
+    res.status(201).json({
+      message: `Connection request for ${resolvedTargetName} submitted to the myHRSG team.`,
+      connection: {
+        id: conn._id.toString(),
+        targetType: conn.targetType,
+        targetId: conn.targetId.toString(),
+        targetName: conn.targetName,
+        purposeMessage: conn.purposeMessage,
+        status: conn.status,
+        memberStatusNote: conn.memberStatusNote || "",
+        createdAt: conn.createdAt,
+      },
+    });
+  } catch (error) {
+    console.error("createCorporateConnectionRequest error:", error);
+    res.status(500).json({ error: "Failed to submit connection request." });
   }
 };

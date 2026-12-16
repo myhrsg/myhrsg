@@ -278,11 +278,6 @@ export const SPEAKING_STATUS_META = {
     className: "bg-rose-50 text-rose-700 border-rose-200",
   },
 };
-
-/**
- * Single shared helper for consistent Trainer experience display across
- * directory cards and detailed profile modals (never mismatched).
- */
 export function getTrainerExperienceSummary(trainer) {
   const trainingYears = Math.max(
     0,
@@ -454,10 +449,5 @@ export const ASSIGNMENT_APPLICATION_STATUS_META = {
     className: "bg-rose-50 text-rose-700 border-rose-200",
   },
 };
-
-/**
- * Single shared helper for consistent Trainer experience display across
- * directory cards and detailed profile modals (never mismatched).
- */
 
 

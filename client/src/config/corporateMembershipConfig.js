@@ -341,11 +341,54 @@ export const getPillarConfig = (pillarSlug) =>
   ECOSYSTEM_PILLARS.find((p) => p.id === pillarSlug) || null;
 
 export const CORPORATE_DIRECTORY_CATEGORIES = [
-  "All",
-  "Academia",
-  "Gifting Companies",
-  "Insurance Companies",
-  "Background Verification Companies",
-  "MICE (Resorts)",
-  "Corporate Banks",
+  "Academia & Education",
+  "HR Technology & Digital Solutions",
+  "Recruitment, Staffing & Talent Solutions",
+  "Background Verification & Assessments",
+  "Learning, Training & Development",
+  "Payroll, Compliance & HR Outsourcing",
+  "Insurance, Benefits & Employee Wellness",
+  "Corporate Gifting, Rewards & Merchandise",
+  "MICE, Hospitality & Event Venues",
+  "Corporate Banking & Financial Services",
+  "HR Consulting, Legal & Compliance Advisory",
+  "HR Media, Publications & Knowledge Partners",
+  "CSR, NGOs & Social Impact Partners",
 ];
+
+export const RELATIONSHIP_TYPES = [
+  "MoU Institution",
+  "Partner",
+  "Sponsor",
+];
+
+export const CONNECTION_STATUS_META = {
+  New: {
+    label: "New",
+    className: "bg-sky-50 text-sky-700 border-sky-200",
+  },
+  "Under Review": {
+    label: "Under Review",
+    className: "bg-indigo-50 text-indigo-700 border-indigo-200",
+  },
+  "More Information Required": {
+    label: "More Information Required",
+    className: "bg-amber-50 text-amber-800 border-amber-200",
+  },
+  "Introduction in Progress": {
+    label: "Introduction in Progress",
+    className: "bg-blue-50 text-[#0A66C2] border-blue-200",
+  },
+  Completed: {
+    label: "Completed",
+    className: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  },
+  Declined: {
+    label: "Declined",
+    className: "bg-rose-50 text-rose-700 border-rose-200",
+  },
+  Cancelled: {
+    label: "Cancelled",
+    className: "bg-slate-100 text-slate-600 border-slate-200",
+  },
+};

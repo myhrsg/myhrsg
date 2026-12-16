@@ -16,6 +16,8 @@ import {
   updateTrainerPrivacySettings,
   withdrawTrainerApplication,
   deleteTrainerAccount,
+  sendTrainerPreOtp,
+  registerTrainerWithOtp,
 } from "../controllers/trainerController.js";
 import {
   getAdminTrainerProfiles,
@@ -38,6 +40,10 @@ const router = Router();
 // Public Showcase (City-wise trainers section on /about)
 router.get("/public", getPublicTrainers);
 router.get("/public/:id", getPublicTrainerById);
+
+// Public Form-First Trainer Registration with OTP Verification
+router.post("/pre-otp", sendTrainerPreOtp);
+router.post("/register-with-otp", registerTrainerWithOtp);
 
 // Protected Full Directory (Admins, Corporate Members & Trainers only)
 router.get("/directory", isAuth, isTrainerDirectoryViewer, getPublicTrainers);

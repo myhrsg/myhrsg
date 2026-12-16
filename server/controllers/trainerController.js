@@ -6,6 +6,9 @@ import { TrainerAssignmentApplication } from "../models/TrainerAssignmentApplica
 import { OrganisationMember } from "../models/OrganisationMember.js";
 import { User } from "../models/User.js";
 import { transporter, EMAIL_FROM } from "../config/email.js";
+import { recordConsentBundle } from "./consentController.js";
+
+const generateTrainerOtp = () => Math.floor(100000 + Math.random() * 900000).toString();
 
 const LINKEDIN_REGEX =
   /^https?:\/\/(www\.)?linkedin\.com\/(in|company)\/[A-Za-z0-9._~:/?#[\]@!$&'()*+,;=%-]+$/i;
@@ -118,6 +121,7 @@ const serializeOwnTrainerProfile = (trainer) =>
         portfolioUrl: trainer.portfolioUrl || "",
         commercialsNote: trainer.commercialsNote || "",
         approvalStatus: trainer.approvalStatus,
+        applicationReference: trainer.applicationReference || "",
         isProfilePublished: trainer.isProfilePublished !== false,
         adminReviewNotes: trainer.adminReviewNotes || "",
         recognitionBadges: trainer.recognitionBadges || [],
@@ -371,16 +375,33 @@ export const submitTrainerOnboarding = async (req, res) => {
       if (existing.approvalStatus !== "approved") {
         existing.approvalStatus = "pending";
       }
+      if (!existing.applicationReference) {
+        existing.applicationReference = `HRSG-TRN-${Date.now().toString(36).toUpperCase()}`;
+      }
       trainer = await existing.save();
     } else {
       trainer = await TrainerProfile.create({
         userId: req.user._id,
         ...validation.data,
         ...consentPayload,
+        applicationReference: `HRSG-TRN-${Date.now().toString(36).toUpperCase()}`,
         approvalStatus: "pending",
         membershipStatus: "active",
       });
     }
+
+    await recordConsentBundle({
+      accountId: trainer._id,
+      accountType: "trainer",
+      actorUserId: req.user._id,
+      email: trainer.email,
+      name: trainer.name,
+      captureSource: "trainer_onboarding_form",
+      privacyNoticeAccepted: true,
+      publicProfileConsent: true,
+      marketingConsent: consentPayload.marketingConsent,
+      metadata: { applicationReference: trainer.applicationReference || "" },
+    });
 
     // Non-blocking admin alert email
     transporter
@@ -467,6 +488,23 @@ export const updateMyTrainerProfile = async (req, res) => {
     // Governance: preserve approvalStatus, recognitionBadges, isFeaturedOfMonth, membershipStatus
     await trainer.save();
 
+    if (
+      typeof req.body.marketingConsent === "boolean" ||
+      typeof req.body.publicProfileConsent === "boolean"
+    ) {
+      await recordConsentBundle({
+        accountId: trainer._id,
+        accountType: "trainer",
+        actorUserId: req.user._id,
+        email: trainer.email,
+        name: trainer.name,
+        captureSource: "trainer_profile_editor",
+        privacyNoticeAccepted: trainer.privacyNoticeAccepted !== false,
+        publicProfileConsent: trainer.publicProfileConsent !== false,
+        marketingConsent: Boolean(trainer.marketingConsent),
+      });
+    }
+
     res.json({
       message: "Trainer profile updated successfully.",
       trainerProfile: serializeOwnTrainerProfile(trainer),
@@ -501,7 +539,7 @@ export const getTrainerNetwork = async (req, res) => {
 
     let peers = await TrainerProfile.find(filter)
       .select(
-        "name headline designation organizationOrIndependent city specializations deliveryModes recognitionBadges isFeaturedOfMonth linkedinUrl profilePicture"
+        "name headline designation organizationOrIndependent city bio specializations speakingTopics portfolioModules deliveryModes languages industryExperience geographicalCoverage corporateClientsServed certifications totalExperienceYears trainingExperienceYears recognitionBadges isFeaturedOfMonth profilePicture"
       )
       .sort({ isFeaturedOfMonth: -1, createdAt: -1 });
 
@@ -1113,6 +1151,23 @@ export const updateTrainerPrivacySettings = async (req, res) => {
 
     await trainer.save();
 
+    if (
+      typeof isProfilePublished === "boolean" ||
+      typeof marketingConsent === "boolean"
+    ) {
+      await recordConsentBundle({
+        accountId: trainer._id,
+        accountType: "trainer",
+        actorUserId: req.user._id,
+        email: trainer.email,
+        name: trainer.name,
+        captureSource: "trainer_privacy_settings",
+        privacyNoticeAccepted: trainer.privacyNoticeAccepted !== false,
+        publicProfileConsent: trainer.publicProfileConsent !== false,
+        marketingConsent: Boolean(trainer.marketingConsent),
+      });
+    }
+
     res.json({
       message: "Privacy & visibility preferences updated.",
       trainerProfile: serializeOwnTrainerProfile(trainer),
@@ -1185,5 +1240,218 @@ export const deleteTrainerAccount = async (req, res) => {
   } catch (error) {
     console.error("deleteTrainerAccount error:", error);
     res.status(500).json({ error: "Failed to delete myHRSG account." });
+  }
+};
+
+// POST /api/trainers/pre-otp (Public Form-First Trainer Registration — Step 1)
+export const sendTrainerPreOtp = async (req, res) => {
+  try {
+    const validation = validateMandatoryTrainerFields(req.body || {}, {
+      requireConsent: true,
+    });
+    if (validation.error) {
+      return res.status(400).json({
+        error: validation.error,
+        errors: validation.errors || {},
+      });
+    }
+
+    const { email, name } = validation.data;
+    const [existingUser, existingTrainer] = await Promise.all([
+      User.findOne({ email }).select("_id").lean(),
+      TrainerProfile.findOne({ email }).select("_id").lean(),
+    ]);
+
+    if (existingUser || existingTrainer) {
+      return res.status(409).json({
+        exists: true,
+        error:
+          "An account with this email already exists — please sign in to continue.",
+      });
+    }
+
+    const otp = generateTrainerOtp();
+    const preOtpToken = jwt.sign(
+      { type: "pre_trainer_otp", email, otp },
+      process.env.JWT_SECRET,
+      { expiresIn: "15m" }
+    );
+
+    await transporter
+      .sendMail({
+        from: EMAIL_FROM,
+        to: email,
+        subject: `${otp} is your myHRSG Trainer verification code`,
+        text: `Hi ${name},\n\nYour email verification code to submit your myHRSG Corporate Trainers Network application is: ${otp}\n\nThis code expires in 15 minutes.\n\n– Team myHRSG`,
+      })
+      .catch((err) => console.error("Trainer pre-OTP email error:", err));
+
+    res.json({
+      message: `A 6-digit verification code has been sent to ${email}.`,
+      preOtpToken,
+    });
+  } catch (error) {
+    console.error("sendTrainerPreOtp error:", error);
+    res.status(500).json({ error: "Failed to send verification code." });
+  }
+};
+
+// POST /api/trainers/register-with-otp (Public Form-First Trainer Registration — Step 2)
+export const registerTrainerWithOtp = async (req, res) => {
+  try {
+    const { preOtpToken, otp } = req.body || {};
+    if (!preOtpToken || !otp) {
+      return res
+        .status(400)
+        .json({ error: "Verification token and 6-digit OTP are required." });
+    }
+
+    let decoded;
+    try {
+      decoded = jwt.verify(preOtpToken, process.env.JWT_SECRET);
+    } catch {
+      return res
+        .status(400)
+        .json({ error: "Verification code expired. Please request a new code." });
+    }
+
+    const validation = validateMandatoryTrainerFields(req.body || {}, {
+      requireConsent: true,
+    });
+    if (validation.error) {
+      return res.status(400).json({
+        error: validation.error,
+        errors: validation.errors || {},
+      });
+    }
+
+    const { data } = validation;
+    if (
+      decoded.type !== "pre_trainer_otp" ||
+      decoded.email !== data.email ||
+      String(decoded.otp) !== String(otp).trim()
+    ) {
+      return res.status(400).json({ error: "Invalid verification code." });
+    }
+
+    const [existingUser, existingTrainer] = await Promise.all([
+      User.findOne({ email: data.email }).select("_id").lean(),
+      TrainerProfile.findOne({ email: data.email }).select("_id").lean(),
+    ]);
+
+    if (existingUser || existingTrainer) {
+      return res.status(409).json({
+        exists: true,
+        error:
+          "An account with this email already exists — please sign in to continue.",
+      });
+    }
+
+    const applicationReference = `HRSG-TRN-${Date.now().toString(36).toUpperCase()}`;
+
+    const user = await User.create({
+      name: data.name,
+      email: data.email,
+      city: data.city,
+      pincode: data.pincode,
+      linkedin: data.linkedinUrl,
+      company: data.organizationOrIndependent,
+      position: data.designation,
+      profileImage: data.profilePicture,
+      role: "member",
+      status: "pending",
+      profileComplete: false,
+      isEmailVerified: true,
+      applicationReference,
+      privacyNoticeAccepted: true,
+      publicProfileConsent: true,
+      marketingConsent: Boolean(req.body.marketingConsent),
+      consentUpdatedAt: new Date(),
+    });
+
+    const trainer = await TrainerProfile.create({
+      userId: user._id,
+      ...data,
+      applicationReference,
+      privacyNoticeAccepted: true,
+      publicProfileConsent: true,
+      marketingConsent: Boolean(req.body.marketingConsent),
+      consentUpdatedAt: new Date(),
+      approvalStatus: "pending",
+      membershipStatus: "active",
+    });
+
+    await recordConsentBundle({
+      accountId: trainer._id,
+      accountType: "trainer",
+      actorUserId: user._id,
+      email: trainer.email,
+      name: trainer.name,
+      captureSource: "trainer_form_first_registration",
+      privacyNoticeAccepted: true,
+      publicProfileConsent: true,
+      marketingConsent: Boolean(req.body.marketingConsent),
+      metadata: { applicationReference },
+    });
+
+    transporter
+      .sendMail({
+        from: EMAIL_FROM,
+        to: "myhrsg0@gmail.com, hello@myhrsg.org",
+        replyTo: trainer.email,
+        subject: `New Corporate Trainer Application: ${trainer.name} (${applicationReference})`,
+        text: [
+          `New Form-First Corporate Trainer Application`,
+          `Reference: ${applicationReference}`,
+          `Name: ${trainer.name}`,
+          `Email: ${trainer.email}`,
+          `Designation: ${trainer.designation}`,
+          `City / Pincode: ${trainer.city} - ${trainer.pincode}`,
+          `LinkedIn: ${trainer.linkedinUrl}`,
+          `Specializations: ${trainer.specializations.join(", ")}`,
+          `Marketing Opt-In: ${req.body.marketingConsent ? "Granted" : "Declined"}`,
+        ].join("\n"),
+      })
+      .catch((err) => console.error("Trainer pre-OTP admin alert error:", err));
+
+    const finalToken = jwt.sign(
+      {
+        id: user._id,
+        role: user.role,
+        isMainAdmin: false,
+        tokenVersion: user.tokenVersion || 0,
+      },
+      process.env.JWT_SECRET,
+      { expiresIn: "30d" }
+    );
+
+    res.status(201).json({
+      message:
+        "Your Corporate Trainer application has been submitted for verification.",
+      applicationReference,
+      token: finalToken,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        status: user.status,
+        isProfileComplete: false,
+        applicationReference,
+        trainerProfile: {
+          id: trainer._id.toString(),
+          name: trainer.name,
+          city: trainer.city,
+          approvalStatus: trainer.approvalStatus,
+          recognitionBadges: trainer.recognitionBadges || [],
+          isFeaturedOfMonth: Boolean(trainer.isFeaturedOfMonth),
+          membershipStatus: trainer.membershipStatus || "active",
+        },
+      },
+      trainerProfile: serializeOwnTrainerProfile(trainer),
+    });
+  } catch (error) {
+    console.error("registerTrainerWithOtp error:", error);
+    res.status(500).json({ error: "Failed to complete trainer registration." });
   }
 };

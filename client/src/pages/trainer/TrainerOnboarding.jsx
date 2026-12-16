@@ -7,8 +7,10 @@ import {
   CheckCircle2,
   GraduationCap,
   Loader2,
+  Mail,
   ShieldCheck,
   Upload,
+  X,
 } from "lucide-react";
 import SEOHead from "../../components/SEOHead.jsx";
 import DPDPConsentBlock from "../../components/DPDPConsentBlock.jsx";
@@ -39,6 +41,16 @@ export default function TrainerOnboarding() {
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
   const [existingStatus, setExistingStatus] = useState(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+
+  // Form-First Pre-OTP Modal & Confirmation State (unauthenticated applicants)
+  const [existingAccountNotice, setExistingAccountNotice] = useState("");
+  const [otpModalOpen, setOtpModalOpen] = useState(false);
+  const [preOtpToken, setPreOtpToken] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [otpError, setOtpError] = useState("");
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+  const [submittedRef, setSubmittedRef] = useState("");
 
   const [formData, setFormData] = useState({
     // 6 Mandatory Identity & Location Fields
@@ -72,10 +84,12 @@ export default function TrainerOnboarding() {
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (!token) {
-      navigate("/login?role=trainer", { replace: true });
+      setIsAuthenticated(false);
+      setLoading(false);
       return;
     }
 
+    setIsAuthenticated(true);
     const loadInitial = async () => {
       try {
         setLoading(true);
@@ -139,10 +153,10 @@ export default function TrainerOnboarding() {
         }
       } catch (err) {
         if (err?.response?.status === 401) {
-          navigate("/login?role=trainer", { replace: true });
-          return;
+          setIsAuthenticated(false);
+        } else {
+          setError("Unable to load your onboarding state.");
         }
-        setError("Unable to load your onboarding state.");
       } finally {
         setLoading(false);
       }
@@ -185,6 +199,7 @@ export default function TrainerOnboarding() {
 
   const updateField = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
+    if (field === "email") setExistingAccountNotice("");
     if (fieldErrors[field]) {
       setFieldErrors((prev) => {
         const next = { ...prev };
@@ -246,10 +261,17 @@ export default function TrainerOnboarding() {
     "publicProfileConsent",
   ];
 
+  const buildPayload = () => ({
+    ...formData,
+    totalExperienceYears: Number(formData.totalExperienceYears || 0),
+    trainingExperienceYears: Number(formData.trainingExperienceYears || 0),
+  });
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (submitting || uploadingPhoto) return;
     setError("");
+    setExistingAccountNotice("");
 
     const errors = validateTrainerForm(formData, { requireConsent: true });
     if (Object.keys(errors).length > 0) {
@@ -259,14 +281,21 @@ export default function TrainerOnboarding() {
     }
 
     setFieldErrors({});
+    const payload = buildPayload();
 
     try {
       setSubmitting(true);
-      const payload = {
-        ...formData,
-        totalExperienceYears: Number(formData.totalExperienceYears || 0),
-        trainingExperienceYears: Number(formData.trainingExperienceYears || 0),
-      };
+
+      // Form-First Pre-OTP flow for unauthenticated visitors
+      if (!isAuthenticated || !localStorage.getItem("token")) {
+        const otpRes = await api.sendTrainerPreOtp(payload);
+        setPreOtpToken(otpRes.preOtpToken || "");
+        setOtpCode("");
+        setOtpError("");
+        setOtpModalOpen(true);
+        return;
+      }
+
       const res = await api.submitTrainerOnboarding(payload);
 
       // Keep localStorage user synced cleanly with trainerProfile summary
@@ -299,6 +328,13 @@ export default function TrainerOnboarding() {
 
       navigate("/trainer/dashboard", { replace: true });
     } catch (err) {
+      if (err?.response?.status === 409 && err?.response?.data?.exists) {
+        setExistingAccountNotice(
+          err.response.data.error ||
+            "An account with this email already exists — please sign in to continue."
+        );
+        return;
+      }
       const serverErrors = err?.response?.data?.errors;
       if (serverErrors && Object.keys(serverErrors).length > 0) {
         setFieldErrors(serverErrors);
@@ -311,6 +347,38 @@ export default function TrainerOnboarding() {
       }
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleVerifyTrainerOtp = async (e) => {
+    e.preventDefault();
+    if (verifyingOtp) return;
+    if (!/^\d{6}$/.test(otpCode.trim())) {
+      setOtpError("Please enter the 6-digit verification code sent to your email.");
+      return;
+    }
+
+    try {
+      setVerifyingOtp(true);
+      setOtpError("");
+      const res = await api.registerTrainerWithOtp({
+        ...buildPayload(),
+        preOtpToken,
+        otp: otpCode.trim(),
+      });
+      if (res?.token && res?.user) {
+        localStorage.setItem("token", res.token);
+        localStorage.setItem("user", JSON.stringify(res.user));
+        setIsAuthenticated(true);
+      }
+      setOtpModalOpen(false);
+      setSubmittedRef(res?.applicationReference || "HRSG-TRN-SUBMITTED");
+    } catch (err) {
+      setOtpError(
+        err?.response?.data?.error || "Invalid or expired verification code."
+      );
+    } finally {
+      setVerifyingOtp(false);
     }
   };
 
@@ -378,6 +446,21 @@ export default function TrainerOnboarding() {
             </div>
           )}
 
+          {existingAccountNotice && (
+            <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs sm:text-sm font-semibold">
+              <div className="flex items-center gap-2">
+                <AlertCircle size={18} className="shrink-0 text-amber-700" />
+                <span>{existingAccountNotice}</span>
+              </div>
+              <Link
+                to={`/login?role=trainer&email=${encodeURIComponent(formData.email.trim())}`}
+                className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold shrink-0 text-center"
+              >
+                Sign In Instead
+              </Link>
+            </div>
+          )}
+
           {error && (
             <div className="mb-6 flex items-start gap-2.5 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-semibold">
               <AlertCircle size={18} className="shrink-0 mt-0.5" />
@@ -385,7 +468,37 @@ export default function TrainerOnboarding() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} noValidate className="space-y-8">
+          {submittedRef ? (
+            <div className="py-8 text-center space-y-5">
+              <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+                <CheckCircle2 size={32} />
+              </div>
+              <h2 className="font-serif text-2xl sm:text-3xl font-bold text-slate-900">
+                Corporate Trainer Application Submitted
+              </h2>
+              <p className="text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">
+                Your email is verified and your trainer dossier is currently <strong>Pending Admin Approval</strong>.
+              </p>
+              <div className="inline-flex flex-col items-center px-6 py-3 rounded-2xl bg-slate-50 border border-slate-200">
+                <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                  Application Reference Number
+                </span>
+                <span className="text-lg font-black text-[#0A66C2] tracking-wider mt-0.5">
+                  {submittedRef}
+                </span>
+              </div>
+              <div>
+                <Link
+                  to="/trainer/dashboard"
+                  className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-[#0A66C2] hover:bg-[#084d91] text-white text-xs font-black uppercase tracking-wider"
+                >
+                  Open Trainer Dashboard
+                  <ArrowRight size={15} />
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} noValidate className="space-y-8">
             {/* Section 1: 6 Mandatory Identity & Location Fields */}
             <section
               className={`space-y-5 rounded-2xl transition-colors ${
@@ -966,8 +1079,100 @@ export default function TrainerOnboarding() {
               </button>
             </div>
           </form>
+          )}
         </div>
       </div>
+
+      {/* Inline Email Verification OTP Modal (Preserves 100% form data + uploaded photo preview) */}
+      {otpModalOpen && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={handleVerifyTrainerOtp}
+            className="bg-white rounded-[2rem] border border-slate-200 max-w-md w-full p-6 sm:p-7 shadow-2xl space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-wider text-[#0A66C2]">
+                  Trainer Email Verification
+                </p>
+                <h3 className="font-serif text-xl font-bold text-slate-900 mt-0.5">
+                  Enter 6-Digit OTP
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOtpModalOpen(false)}
+                disabled={verifyingOtp}
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed flex items-start gap-2">
+              <Mail size={16} className="text-[#0A66C2] shrink-0 mt-0.5" />
+              <span>
+                We sent a 6-digit verification code to <strong>{formData.email}</strong>. Enter it below to finalize your Corporate Trainer application.
+              </span>
+            </p>
+
+            {otpError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
+                <AlertCircle size={15} />
+                <span>{otpError}</span>
+              </div>
+            )}
+
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              value={otpCode}
+              onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              placeholder="••••••"
+              className="w-full px-4 py-3.5 text-center text-2xl font-black tracking-[0.4em] rounded-xl border border-slate-200 focus:outline-none focus:border-[#0A66C2]"
+            />
+
+            <div className="flex items-center justify-between gap-2 pt-2">
+              <button
+                type="button"
+                onClick={handleSubmit}
+                disabled={submitting || verifyingOtp}
+                className="text-xs font-bold text-[#0A66C2] hover:underline cursor-pointer"
+              >
+                {submitting ? "Resending..." : "Resend Code"}
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setOtpModalOpen(false)}
+                  disabled={verifyingOtp}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={verifyingOtp || otpCode.length !== 6}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0A66C2] hover:bg-[#084d91] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                >
+                  {verifyingOtp ? (
+                    <Loader2 size={14} className="animate-spin" />
+                  ) : (
+                    <CheckCircle2 size={14} />
+                  )}
+                  {verifyingOtp ? "Submitting..." : "Verify & Submit"}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

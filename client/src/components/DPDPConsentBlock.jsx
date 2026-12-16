@@ -8,12 +8,14 @@ import { getLegalDoc } from "../config/dpdpLegalContent.js";
  * Opening a doc or link NEVER auto-checks any consent checkbox.
  */
 export default function DPDPConsentBlock({
-  variant = "trainer", // "trainer" | "corporate"
+  variant = "trainer", // "trainer" | "corporate" | "individual"
   values,
   onChange,
   errors = {},
 }) {
   const [modalSlug, setModalSlug] = useState(null);
+
+  const isIndividual = variant === "individual";
 
   const items =
     variant === "corporate"
@@ -22,6 +24,7 @@ export default function DPDPConsentBlock({
             field: "privacyNoticeAccepted",
             slug: "corporate-privacy-notice",
             required: true,
+            type: "checkbox",
             labelPrefix: "I have read and agree to the",
             linkText: "Corporate Membership Privacy Notice",
             labelSuffix: "on behalf of my organisation.",
@@ -30,6 +33,7 @@ export default function DPDPConsentBlock({
             field: "publicProfileConsent",
             slug: "corporate-public-profile",
             required: true,
+            type: "checkbox",
             labelPrefix: "I authorise display of our",
             linkText: "Public Corporate Profile",
             labelSuffix: "upon admin approval.",
@@ -38,8 +42,40 @@ export default function DPDPConsentBlock({
             field: "marketingConsent",
             slug: "corporate-marketing-consent",
             required: false,
+            type: "checkbox",
             labelPrefix: "We opt in to receive",
             linkText: "Marketing Communications",
+            labelSuffix: "from myHRSG (optional).",
+          },
+        ]
+      : isIndividual
+      ? [
+          {
+            field: "privacyNoticeAccepted",
+            slug: "individual-privacy-notice",
+            required: true,
+            type: "checkbox",
+            labelPrefix: "I have read and agree to the",
+            linkText: "Individual Membership Privacy Notice",
+            labelSuffix: ".",
+          },
+          {
+            field: "publicProfileConsent",
+            slug: "individual-public-profile",
+            required: true,
+            type: "radio_yes_no",
+            labelPrefix: "Permission for",
+            linkText: "Public Member Profile",
+            labelSuffix:
+              "display in the myHRSG directory upon approval (separate choice):",
+          },
+          {
+            field: "marketingConsent",
+            slug: "individual-marketing-consent",
+            required: false,
+            type: "checkbox",
+            labelPrefix: "I agree to receive",
+            linkText: "Marketing & Promotional Updates",
             labelSuffix: "from myHRSG (optional).",
           },
         ]
@@ -48,6 +84,7 @@ export default function DPDPConsentBlock({
             field: "privacyNoticeAccepted",
             slug: "trainer-privacy-notice",
             required: true,
+            type: "checkbox",
             labelPrefix: "I have read and agree to the",
             linkText: "Trainer Membership Privacy Notice",
             labelSuffix: ".",
@@ -56,6 +93,7 @@ export default function DPDPConsentBlock({
             field: "publicProfileConsent",
             slug: "trainer-public-profile",
             required: true,
+            type: "checkbox",
             labelPrefix: "I grant",
             linkText: "Permission to Publish My Trainer Profile",
             labelSuffix:
@@ -65,6 +103,7 @@ export default function DPDPConsentBlock({
             field: "marketingConsent",
             slug: "trainer-marketing-consent",
             required: false,
+            type: "checkbox",
             labelPrefix: "I agree to receive",
             linkText: "Marketing and Promotional Communications",
             labelSuffix: "from myHRSG (optional).",
@@ -115,45 +154,98 @@ export default function DPDPConsentBlock({
                   : "bg-white border-slate-200"
               }`}
             >
-              <label
-                htmlFor={item.field}
-                className="flex items-start gap-3 cursor-pointer text-xs sm:text-sm text-slate-700 leading-relaxed"
-              >
-                <input
-                  id={item.field}
-                  name={item.field}
-                  type="checkbox"
-                  checked={checked}
-                  onChange={(e) => onChange(item.field, e.target.checked)}
-                  className="mt-1 w-4 h-4 rounded border-slate-300 text-[#0A66C2] focus:ring-[#0A66C2] shrink-0"
-                />
-                <span>
-                  {item.required && (
-                    <span className="text-red-500 font-black mr-1">*</span>
-                  )}
-                  {item.labelPrefix}{" "}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setModalSlug(item.slug);
-                    }}
-                    className="font-bold text-[#0A66C2] underline underline-offset-2 hover:text-[#084d91] cursor-pointer"
-                  >
-                    {item.linkText}
-                  </button>{" "}
-                  <a
-                    href={doc?.path || "#"}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title="Open in new tab"
-                    className="inline-flex items-center text-slate-400 hover:text-[#0A66C2] align-middle ml-0.5"
-                  >
-                    <ExternalLink size={12} />
-                  </a>{" "}
-                  {item.labelSuffix}
-                </span>
-              </label>
+              {item.type === "radio_yes_no" ? (
+                <div className="space-y-2.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                  <div>
+                    {item.required && (
+                      <span className="text-red-500 font-black mr-1">*</span>
+                    )}
+                    {item.labelPrefix}{" "}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setModalSlug(item.slug);
+                      }}
+                      className="font-bold text-[#0A66C2] underline underline-offset-2 hover:text-[#084d91] cursor-pointer"
+                    >
+                      {item.linkText}
+                    </button>{" "}
+                    <a
+                      href={doc?.path || "#"}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Open in new tab"
+                      className="inline-flex items-center text-slate-400 hover:text-[#0A66C2] align-middle ml-0.5"
+                    >
+                      <ExternalLink size={12} />
+                    </a>{" "}
+                    {item.labelSuffix}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-4 pt-0.5">
+                    <label className="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-800">
+                      <input
+                        type="radio"
+                        name={item.field}
+                        checked={values[item.field] === true}
+                        onChange={() => onChange(item.field, true)}
+                        className="w-4 h-4 text-[#0A66C2] border-slate-300 focus:ring-[#0A66C2]"
+                      />
+                      <span>Yes — Allow Public Profile</span>
+                    </label>
+                    <label className="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-800">
+                      <input
+                        type="radio"
+                        name={item.field}
+                        checked={values[item.field] === false}
+                        onChange={() => onChange(item.field, false)}
+                        className="w-4 h-4 text-[#0A66C2] border-slate-300 focus:ring-[#0A66C2]"
+                      />
+                      <span>No — Keep Private</span>
+                    </label>
+                  </div>
+                </div>
+              ) : (
+                <label
+                  htmlFor={item.field}
+                  className="flex items-start gap-3 cursor-pointer text-xs sm:text-sm text-slate-700 leading-relaxed"
+                >
+                  <input
+                    id={item.field}
+                    name={item.field}
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(e) => onChange(item.field, e.target.checked)}
+                    className="mt-1 w-4 h-4 rounded border-slate-300 text-[#0A66C2] focus:ring-[#0A66C2] shrink-0"
+                  />
+                  <span>
+                    {item.required && (
+                      <span className="text-red-500 font-black mr-1">*</span>
+                    )}
+                    {item.labelPrefix}{" "}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setModalSlug(item.slug);
+                      }}
+                      className="font-bold text-[#0A66C2] underline underline-offset-2 hover:text-[#084d91] cursor-pointer"
+                    >
+                      {item.linkText}
+                    </button>{" "}
+                    <a
+                      href={doc?.path || "#"}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Open in new tab"
+                      className="inline-flex items-center text-slate-400 hover:text-[#0A66C2] align-middle ml-0.5"
+                    >
+                      <ExternalLink size={12} />
+                    </a>{" "}
+                    {item.labelSuffix}
+                  </span>
+                </label>
+              )}
 
               {errMsg && (
                 <p className="mt-1.5 ml-7 text-xs font-bold text-red-600 flex items-center gap-1">

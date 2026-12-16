@@ -1,5 +1,9 @@
 import { Router } from "express";
 import * as authController from "../controllers/authController.js";
+import {
+  requestAccountDeletionOtp,
+  deleteMyAccount,
+} from "../controllers/accountDeletionController.js";
 import { isAuth } from "../middleware/authMiddleware.js";
 
 const router = Router();
@@ -203,6 +207,13 @@ router.post("/manual", authController.manualAuth);
 
 // ── Complete Profile (Phase 3) ────────────────────────────────────────
 router.post("/complete-profile", authController.completeProfile);
+
+// ── Form-First Individual Registration & Account Deletion ─────────────
+router.post("/check-email", authController.checkEmailExists);
+router.post("/individual-pre-otp", authController.sendIndividualPreOtp);
+router.post("/individual-register", authController.registerIndividualWithOtp);
+router.post("/request-delete-otp", isAuth, requestAccountDeletionOtp);
+router.delete("/account", isAuth, deleteMyAccount);
 
 // ── Get Current User ──────────────────────────────────────────────────
 router.get("/me", isAuth, authController.getMe);

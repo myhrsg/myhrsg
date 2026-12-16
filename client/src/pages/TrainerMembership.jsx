@@ -78,10 +78,10 @@ export default function TrainerMembership() {
 
           <div className="flex flex-wrap items-center justify-center gap-4">
             <Link
-              to="/login?role=trainer"
+              to="/trainer/onboarding"
               className="btn-primary text-xs uppercase tracking-[0.18em] font-black py-4 px-8 shadow-xl shadow-primary/25 hover:scale-[1.02] transition-all"
             >
-              Join as Trainer
+              Become a Corporate Trainer
               <ArrowRight size={16} />
             </Link>
             <Link

@@ -8,6 +8,7 @@ const organisationSchema = new mongoose.Schema(
     description: { type: String, default: "", trim: true },
     hrInitiatives: { type: String, default: "", trim: true },
     achievements: { type: String, default: "", trim: true },
+    categories: [{ type: String, trim: true }],
     profileStatus: {
       type: String,
       enum: ["draft", "pending_review", "published"],
